@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { applyPromoCode, removePromoCode } from '@/lib/actions/orders'
+import { applyPromoCode, removePromoCode } from '@/lib/actions/cart'
 import type { CartLineData, CartPromoData } from '@/lib/cart-types'
 import { formatPrice } from '@/lib/format'
 import { calcDiscount } from '@/lib/promo'
@@ -59,12 +59,14 @@ export function PromoBlock({ activePromo, availablePromos, lines, promoQuery }: 
 
 	/** активная акция есть в списке → подсветка её карточки; нет → плашка (кастомный ввод) */
 	const activeInList = activePromo ? availablePromos.some((p) => p.id === activePromo.id) : false
-	// причины плашки кастомного промо: по состоянию (isActive/окно, сервер) либо по составу (qty)
+	// причины плашки кастомного промо: по состоянию (isActive/окно, сервер) либо
+	// по составу (qty) — голая причина из calcDiscount (этап 17: префикс «Промокод
+	// больше не действует» вводил в заблуждение — акция жива, корзина не подходит)
 	const customQtyDiscount = activePromo && !activeInList ? calcDiscount(lines, activePromo) : null
 	const plateReason = activePromo?.stateReason
 		? activePromo.stateReason
 		: customQtyDiscount && !customQtyDiscount.applicable
-			? `Промокод больше не действует: ${customQtyDiscount.reason}`
+			? customQtyDiscount.reason
 			: null
 
 	return (

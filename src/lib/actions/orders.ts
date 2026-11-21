@@ -1,21 +1,12 @@
 'use server'
 
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import type { OrderStatus } from '@/db/schema'
-import {
-	cartItems,
-	carts,
-	orderItems,
-	orderStatusEvents,
-	orders,
-	payments,
-	promotions,
-} from '@/db/schema'
+import { cartItems, carts, orderItems, orderStatusEvents, orders, payments } from '@/db/schema'
 import { invalidateOrders, invalidateShop, parseOrError } from '@/lib/actions/kit'
-import { getCartLines, getOrCreateCart } from '@/lib/cart'
-import { MAX_QTY } from '@/lib/constants'
+import { bumpCartItem, getCartLines, getOrCreateCart, resolveCartPromo } from '@/lib/cart'
 import { deliveryFeeFor } from '@/lib/delivery'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
@@ -25,7 +16,6 @@ const log = logger.child({ component: 'orders' })
 
 import { cancelOrderCore, transitionOrderStatus } from '@/lib/order-transition'
 import { startOnlinePayment } from '@/lib/payments/online'
-import { calcDiscount, isPromoInWindow, toCalcLines } from '@/lib/promo'
 import type { CheckoutFormValues } from '@/lib/schemas/checkout'
 import { checkoutFormSchema } from '@/lib/schemas/checkout'
 import { enforceNotBlocked, getSession, requireAdmin } from '@/lib/session'
@@ -37,12 +27,6 @@ export type CreateOrderPayload = CheckoutFormValues
 
 /** payUrl доезжает только для онлайн-оплаты: редирект на страницу провайдера (этап 9) */
 export type CreateOrderResult = { orderId: string; payUrl?: string }
-
-/** Снятие промокода с корзины (кто виноват — решает вызывающий) */
-async function clearCartPromo(cartId: string) {
-	await db.update(carts).set({ promoId: null, updatedAt: new Date() }).where(eq(carts.id, cartId))
-	invalidateShop()
-}
 
 /**
  * createOrder: состав из корзины в БД (не из клиента), снапшот цен,
@@ -73,24 +57,11 @@ export async function createOrder(
 		return { data: null, error: 'Корзина пуста' }
 	}
 
-	// Ревалидация промокода: активен + окно + условия. Протухший промо
-	// снимается с корзины, заказ НЕ создаётся (гриллинг этапа 1, Q12)
-	let promoId: string | null = null
-	let discountAmount = 0
-	if (cart.promoId) {
-		const [found] = await db.select().from(promotions).where(eq(promotions.id, cart.promoId))
-		if (!found?.isActive || !isPromoInWindow(found, new Date())) {
-			await clearCartPromo(cart.id)
-			return { data: null, error: 'Промокод больше не действует' }
-		}
-		const discount = calcDiscount(toCalcLines(lines), found)
-		if (!discount.applicable) {
-			await clearCartPromo(cart.id)
-			return { data: null, error: discount.reason }
-		}
-		promoId = found.id
-		discountAmount = discount.amount
-	}
+	// Ревалидация промокода — resolveCartPromo (этап 17): состояние → состав,
+	// протухшее снимается с корзины, заказ НЕ создаётся (Q12) — в одной точке
+	const resolved = await resolveCartPromo(cart.id, cart.promoId, lines)
+	if (resolved.data === null) return resolved
+	const { promoId, discount: discountAmount } = resolved.data
 
 	const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0)
 	const delivery = await getDeliverySettings()
@@ -173,45 +144,6 @@ export async function createOrder(
 	return { data: payUrl ? { orderId, payUrl } : { orderId }, error: null }
 }
 
-/** applyPromoCode: валидация на сервере (активность, окно, условия), promo_id на корзину */
-export async function applyPromoCode(code: string): Promise<ActionResult<{ name: string }>> {
-	await enforceNotBlocked()
-	const normalized = code?.trim().toUpperCase() ?? ''
-	if (!normalized) return { data: null, error: 'Введите промокод' }
-
-	const [promo] = await db.select().from(promotions).where(eq(promotions.code, normalized))
-	if (!promo?.isActive) {
-		return { data: null, error: 'Промокод не найден' }
-	}
-
-	if (!isPromoInWindow(promo, new Date())) {
-		return { data: null, error: 'Срок действия промокода истёк' }
-	}
-
-	const cart = await getOrCreateCart()
-	const lines = await getCartLines(cart.id)
-	const discount = calcDiscount(toCalcLines(lines), promo)
-	if (!discount.applicable) {
-		return { data: null, error: discount.reason }
-	}
-
-	await db
-		.update(carts)
-		.set({ promoId: promo.id, updatedAt: new Date() })
-		.where(eq(carts.id, cart.id))
-
-	invalidateShop()
-	return { data: { name: promo.name }, error: null }
-}
-
-/** removePromoCode: ✕ у активной акции на /cart (гриллинг этапа 1, Q7) */
-export async function removePromoCode(): Promise<ActionResult<{ removed: true }>> {
-	const cart = await getOrCreateCart()
-	await db.update(carts).set({ promoId: null, updatedAt: new Date() }).where(eq(carts.id, cart.id))
-	invalidateShop()
-	return { data: { removed: true }, error: null }
-}
-
 /**
  * Повтор заказа (2026-11-16): позиции снапшота → текущая корзина (qty суммируются
  * с капом MAX_QTY). Доступ как у квитанции — владелец или uuid-ссылка (гостю тоже
@@ -237,20 +169,7 @@ export async function repeatOrder(orderId: string): Promise<ActionResult<{ added
 	await db.transaction(async (tx) => {
 		for (const item of items) {
 			if (!item.productId) continue // товар удалён из каталога — повторить позицию нельзя
-			const [existing] = await tx
-				.select()
-				.from(cartItems)
-				.where(and(eq(cartItems.cartId, cart.id), eq(cartItems.productId, item.productId)))
-			if (existing) {
-				await tx
-					.update(cartItems)
-					.set({ qty: Math.min(MAX_QTY, existing.qty + item.qty) })
-					.where(eq(cartItems.id, existing.id))
-			} else {
-				await tx
-					.insert(cartItems)
-					.values({ cartId: cart.id, productId: item.productId, qty: item.qty })
-			}
+			await bumpCartItem(tx, cart.id, item.productId, item.qty)
 			added += 1
 		}
 	})

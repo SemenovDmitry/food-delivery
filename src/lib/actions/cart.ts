@@ -2,13 +2,21 @@
 
 import { and, eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { cartItems, products } from '@/db/schema'
+import { cartItems, carts, products, promotions } from '@/db/schema'
 import { invalidateShop } from '@/lib/actions/kit'
-import { findCartItem, getOrCreateCart } from '@/lib/cart'
+import { bumpCartItem, findCartItem, getCartLines, getOrCreateCart } from '@/lib/cart'
 import { MAX_QTY } from '@/lib/constants'
 import { isUuid } from '@/lib/id'
+import { calcDiscount, isPromoInWindow, toCalcLines } from '@/lib/promo'
 import { enforceNotBlocked } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+
+/**
+ * Мутации корзины (§5.10) + операции Промокода (этап 17 — переезжают из
+ * actions/orders.ts: `carts.promoId` — свойство корзины, не заказа). Наращивание
+ * строк — bumpCartItem (кап MAX_QTY в одной точке). Инвалидация —
+ * kit.invalidateShop.
+ */
 
 export async function addToCart(
 	productId: string,
@@ -29,16 +37,7 @@ export async function addToCart(
 	if (!product) return { data: null, error: 'Товар не найден' }
 
 	const cart = await getOrCreateCart()
-	const existing = await findCartItem(cart.id, productId)
-
-	if (existing) {
-		await db
-			.update(cartItems)
-			.set({ qty: Math.min(MAX_QTY, existing.qty + qty) })
-			.where(eq(cartItems.id, existing.id))
-	} else {
-		await db.insert(cartItems).values({ cartId: cart.id, productId, qty })
-	}
+	await db.transaction((tx) => bumpCartItem(tx, cart.id, productId, qty))
 
 	invalidateShop()
 	return { data: { productId, qty }, error: null }
@@ -81,4 +80,50 @@ export async function removeFromCart(
 	await db.delete(cartItems).where(eq(cartItems.id, existing.id))
 	invalidateShop()
 	return { data: { productId }, error: null }
+}
+
+/**
+ * applyPromoCode (гриллинг этапа 1): валидация на сервере — активность, окно,
+ * условия состава; promo_id на корзину. Текст «Промокод не найден» для
+ * неактивной акции — анти-энумерация (не раскрываем, что код существует,
+ * но отключён) — ОСОЗНАННОЕ отличие от promoStateReason (тексты вью активного
+ * промо), поэтому проверка состояния здесь руками, не через кит/resolveCartPromo.
+ * Применение другой акции заменяет активную (Q14).
+ */
+export async function applyPromoCode(code: string): Promise<ActionResult<{ name: string }>> {
+	await enforceNotBlocked()
+	const normalized = code?.trim().toUpperCase() ?? ''
+	if (!normalized) return { data: null, error: 'Введите промокод' }
+
+	const [promo] = await db.select().from(promotions).where(eq(promotions.code, normalized))
+	if (!promo?.isActive) {
+		return { data: null, error: 'Промокод не найден' }
+	}
+
+	if (!isPromoInWindow(promo, new Date())) {
+		return { data: null, error: 'Срок действия промокода истёк' }
+	}
+
+	const cart = await getOrCreateCart()
+	const lines = await getCartLines(cart.id)
+	const discount = calcDiscount(toCalcLines(lines), promo)
+	if (!discount.applicable) {
+		return { data: null, error: discount.reason }
+	}
+
+	await db
+		.update(carts)
+		.set({ promoId: promo.id, updatedAt: new Date() })
+		.where(eq(carts.id, cart.id))
+
+	invalidateShop()
+	return { data: { name: promo.name }, error: null }
+}
+
+/** removePromoCode: ✕ у активной акции на /cart (гриллинг этапа 1, Q7) */
+export async function removePromoCode(): Promise<ActionResult<{ removed: true }>> {
+	const cart = await getOrCreateCart()
+	await db.update(carts).set({ promoId: null, updatedAt: new Date() }).where(eq(carts.id, cart.id))
+	invalidateShop()
+	return { data: { removed: true }, error: null }
 }

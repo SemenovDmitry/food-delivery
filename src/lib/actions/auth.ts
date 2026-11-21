@@ -1,13 +1,12 @@
 'use server'
 
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { db } from '@/db'
-import { cartItems, carts, user } from '@/db/schema'
+import { carts, user } from '@/db/schema'
 import { invalidateShop, parseOrError } from '@/lib/actions/kit'
 import { auth } from '@/lib/auth'
-import { CART_COOKIE, getCartLines } from '@/lib/cart'
-import { MAX_QTY } from '@/lib/constants'
+import { bumpCartItem, CART_COOKIE, getCartLines } from '@/lib/cart'
 import { authPhoneSchema, linkEmailSchema } from '@/lib/schemas/auth'
 import { getSession } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
@@ -129,23 +128,11 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 
 	const guestItems = await getCartLines(guestCart.id)
 
-	// слияние в транзакции (§5.10): qty суммируются с капом, промо юзера иначе гостя
+	// слияние в транзакции (§5.10): qty суммируются с капом (bumpCartItem —
+	// одна точка, этап 17), промо юзера иначе гостя
 	await db.transaction(async (tx) => {
 		for (const line of guestItems) {
-			const [existing] = await tx
-				.select()
-				.from(cartItems)
-				.where(and(eq(cartItems.cartId, userCart.id), eq(cartItems.productId, line.product.id)))
-			if (existing) {
-				await tx
-					.update(cartItems)
-					.set({ qty: Math.min(MAX_QTY, existing.qty + line.qty) })
-					.where(eq(cartItems.id, existing.id))
-			} else {
-				await tx
-					.insert(cartItems)
-					.values({ cartId: userCart.id, productId: line.product.id, qty: line.qty })
-			}
+			await bumpCartItem(tx, userCart.id, line.product.id, line.qty)
 		}
 
 		const promoId = userCart.promoId ?? guestCart.promoId
