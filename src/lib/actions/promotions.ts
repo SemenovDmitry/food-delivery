@@ -1,9 +1,9 @@
 'use server'
 
 import { and, eq, ne } from 'drizzle-orm'
-import { revalidatePath, updateTag } from 'next/cache'
 import { db } from '@/db'
 import { promotions } from '@/db/schema'
+import { invalidatePromos, parseOrError, uuidOrError } from '@/lib/actions/kit'
 import { type PromotionFormValues, promotionServerSchema } from '@/lib/schemas/promotion'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
@@ -11,15 +11,8 @@ import type { ActionResult } from '@/lib/types'
 /**
  * CRUD акций (этап 5, Q9): удаление разрешено — FK orders.promoId/carts.promoId
  * set null (схема), promoName-снапшот НЕ делается (Q23, осознано).
- * Каждая мутация инвалидирует витринный кеш: updateTag('promos') (§5.29).
+ * Каждая мутация инвалидирует витринный кеш — invalidatePromos (§5.29).
  */
-function invalidatePromos() {
-	updateTag('promos')
-	revalidatePath('/')
-	revalidatePath('/promo')
-	revalidatePath('/cart')
-	revalidatePath('/admin/promotions')
-}
 
 async function codeTaken(code: string | null, excludeId?: string): Promise<boolean> {
 	if (!code) return false
@@ -35,14 +28,7 @@ async function codeTaken(code: string | null, excludeId?: string): Promise<boole
 }
 
 function parsedOrError(values: PromotionFormValues) {
-	const parsed = promotionServerSchema.safeParse(values)
-	if (!parsed.success) {
-		return {
-			error: parsed.error.issues[0]?.message ?? 'Проверьте поля формы',
-			data: null as null | typeof parsed.data,
-		}
-	}
-	return { error: null, data: parsed.data }
+	return parseOrError(promotionServerSchema, values, 'Проверьте поля формы')
 }
 
 export async function createPromotion(
@@ -66,7 +52,8 @@ export async function updatePromotion(
 ): Promise<ActionResult<{ id: string }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(id)) return { data: null, error: 'Акция не найдена' }
+	const idError = uuidOrError(id, 'Акция не найдена')
+	if (idError) return { data: null, error: idError }
 	const { error, data } = parsedOrError(values)
 	if (!data) return { data: null, error }
 	if (await codeTaken(data.code, id)) return { data: null, error: 'Промокод уже занят' }
@@ -83,7 +70,8 @@ export async function setPromotionActive(
 ): Promise<ActionResult<{ isActive: boolean }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(id)) return { data: null, error: 'Акция не найдена' }
+	const idError = uuidOrError(id, 'Акция не найдена')
+	if (idError) return { data: null, error: idError }
 	await db.update(promotions).set({ isActive }).where(eq(promotions.id, id))
 
 	invalidatePromos()
@@ -93,7 +81,8 @@ export async function setPromotionActive(
 export async function deletePromotion(id: string): Promise<ActionResult<{ deleted: true }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(id)) return { data: null, error: 'Акция не найдена' }
+	const idError = uuidOrError(id, 'Акция не найдена')
+	if (idError) return { data: null, error: idError }
 	await db.delete(promotions).where(eq(promotions.id, id))
 
 	invalidatePromos()

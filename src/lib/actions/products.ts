@@ -1,24 +1,20 @@
 'use server'
 
 import { count, desc, eq, inArray } from 'drizzle-orm'
-import { revalidatePath, updateTag } from 'next/cache'
 import { db } from '@/db'
 import { categories, products, setItems } from '@/db/schema'
+import { invalidateMenu, parseOrError, uuidOrError } from '@/lib/actions/kit'
 import { plural } from '@/lib/format'
+import { isUuid } from '@/lib/id'
 import { type ProductFormValues, productServerSchema } from '@/lib/schemas/product'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 
 /**
- * CRUD товаров (этап 5, Q16/Q26). Мутации инвалидируют витрину:
- * updateTag('menu') + revalidatePath (§5.29). Позиция НЕ меняется при
- * редактировании — только reorder (DnD) и create (в конец категории).
+ * CRUD товаров (этап 5, Q16/Q26). Мутации инвалидируют витрину —
+ * invalidateMenu (§5.29). Позиция НЕ меняется при редактировании — только
+ * reorder (DnD) и create (в конец категории).
  */
-function invalidateCatalog() {
-	updateTag('menu')
-	revalidatePath('/')
-	revalidatePath('/admin/products')
-}
 
 /** Общая серверная валидация формы: категория и состав существуют */
 async function validateReferences(
@@ -46,14 +42,7 @@ async function validateReferences(
 }
 
 function parsedOrError(values: ProductFormValues) {
-	const parsed = productServerSchema.safeParse(values)
-	if (!parsed.success) {
-		return {
-			error: parsed.error.issues[0]?.message ?? 'Проверьте поля формы',
-			data: null as null | typeof parsed.data,
-		}
-	}
-	return { error: null, data: parsed.data }
+	return parseOrError(productServerSchema, values, 'Проверьте поля формы')
 }
 
 export async function createProduct(
@@ -101,7 +90,7 @@ export async function createProduct(
 		return created.id
 	})
 
-	invalidateCatalog()
+	invalidateMenu('/admin/products')
 	return { data: { id }, error: null }
 }
 
@@ -111,7 +100,8 @@ export async function updateProduct(
 ): Promise<ActionResult<{ id: string }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(id)) return { data: null, error: 'Товар не найден' }
+	const idError = uuidOrError(id, 'Товар не найден')
+	if (idError) return { data: null, error: idError }
 	const { error, data } = parsedOrError(values)
 	if (!data) return { data: null, error }
 	const refError = await validateReferences(data, id)
@@ -146,7 +136,7 @@ export async function updateProduct(
 		}
 	})
 
-	invalidateCatalog()
+	invalidateMenu('/admin/products')
 	return { data: { id }, error: null }
 }
 
@@ -160,13 +150,14 @@ export async function setProductActive(
 ): Promise<ActionResult<{ isActive: boolean }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(id)) return { data: null, error: 'Товар не найден' }
+	const idError = uuidOrError(id, 'Товар не найден')
+	if (idError) return { data: null, error: idError }
 	const [found] = await db.select({ id: products.id }).from(products).where(eq(products.id, id))
 	if (!found) return { data: null, error: 'Товар не найден' }
 
 	await db.update(products).set({ isActive, updatedAt: new Date() }).where(eq(products.id, id))
 
-	invalidateCatalog()
+	invalidateMenu('/admin/products')
 	return { data: { isActive }, error: null }
 }
 
@@ -178,7 +169,8 @@ export async function setProductActive(
 export async function deleteProduct(id: string): Promise<ActionResult<{ deleted: true }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(id)) return { data: null, error: 'Товар не найден' }
+	const idError = uuidOrError(id, 'Товар не найден')
+	if (idError) return { data: null, error: idError }
 
 	const [{ value: setCount }] = await db
 		.select({ value: count() })
@@ -193,7 +185,7 @@ export async function deleteProduct(id: string): Promise<ActionResult<{ deleted:
 
 	await db.delete(products).where(eq(products.id, id))
 
-	invalidateCatalog()
+	invalidateMenu('/admin/products')
 	return { data: { deleted: true }, error: null }
 }
 
@@ -207,7 +199,7 @@ export async function reorderProducts(
 	if (!Number.isInteger(categoryId) || categoryId < 1) {
 		return { data: null, error: 'Категория не найдена' }
 	}
-	if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) {
+	if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => !isUuid(id))) {
 		return { data: null, error: 'Некорректный порядок товаров' }
 	}
 
@@ -217,6 +209,6 @@ export async function reorderProducts(
 		}
 	})
 
-	invalidateCatalog()
+	invalidateMenu('/admin/products')
 	return { data: { reordered: ids.length }, error: null }
 }

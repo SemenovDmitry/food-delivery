@@ -1,7 +1,7 @@
 'use server'
 
 import { and, eq } from 'drizzle-orm'
-import { revalidatePath, updateTag } from 'next/cache'
+import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import type { OrderStatus } from '@/db/schema'
 import {
@@ -13,6 +13,7 @@ import {
 	payments,
 	promotions,
 } from '@/db/schema'
+import { invalidateOrders, invalidateShop, parseOrError } from '@/lib/actions/kit'
 import { getCartLines, getOrCreateCart } from '@/lib/cart'
 import { MAX_QTY } from '@/lib/constants'
 import { deliveryFeeFor } from '@/lib/delivery'
@@ -40,7 +41,7 @@ export type CreateOrderResult = { orderId: string; payUrl?: string }
 /** Снятие промокода с корзины (кто виноват — решает вызывающий) */
 async function clearCartPromo(cartId: string) {
 	await db.update(carts).set({ promoId: null, updatedAt: new Date() }).where(eq(carts.id, cartId))
-	revalidatePath('/')
+	invalidateShop()
 }
 
 /**
@@ -56,13 +57,8 @@ export async function createOrder(
 	payload: CreateOrderPayload,
 ): Promise<ActionResult<CreateOrderResult>> {
 	await enforceNotBlocked() // бан/архив режут мутации (этап 5, Q14); гость проходит
-	const parsed = checkoutFormSchema.safeParse(payload)
-	if (!parsed.success) {
-		return {
-			data: null,
-			error: parsed.error.issues[0]?.message ?? 'Проверьте данные заказа',
-		}
-	}
+	const parsed = parseOrError(checkoutFormSchema, payload, 'Проверьте данные заказа')
+	if (parsed.data === null) return parsed
 	const { customerName, phone, fulfillment, address, comment, paymentMethod } = parsed.data
 
 	// ревалидация способа оплаты: on_receipt валиден всегда; online — только
@@ -172,9 +168,8 @@ export async function createOrder(
 		}
 	}
 
-	// Server Action + read-your-own-writes → updateTag (revalidateTag(tag) в v16 deprecated)
-	updateTag('orders')
-	revalidatePath('/')
+	// Server Action + read-your-own-writes — invalidateOrders (§5.3)
+	invalidateOrders('/')
 	return { data: payUrl ? { orderId, payUrl } : { orderId }, error: null }
 }
 
@@ -205,7 +200,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 		.set({ promoId: promo.id, updatedAt: new Date() })
 		.where(eq(carts.id, cart.id))
 
-	revalidatePath('/')
+	invalidateShop()
 	return { data: { name: promo.name }, error: null }
 }
 
@@ -213,7 +208,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 export async function removePromoCode(): Promise<ActionResult<{ removed: true }>> {
 	const cart = await getOrCreateCart()
 	await db.update(carts).set({ promoId: null, updatedAt: new Date() }).where(eq(carts.id, cart.id))
-	revalidatePath('/')
+	invalidateShop()
 	return { data: { removed: true }, error: null }
 }
 
@@ -260,7 +255,7 @@ export async function repeatOrder(orderId: string): Promise<ActionResult<{ added
 		}
 	})
 
-	revalidatePath('/')
+	invalidateShop()
 	return { data: { added }, error: null }
 }
 
@@ -294,9 +289,8 @@ export async function updateOrderStatus(
 
 	const result = await transitionOrderStatus(orderId, next)
 	if (result.data) {
-		// Server Action + read-your-own-writes → updateTag (revalidateTag(tag) в v16 deprecated)
-		updateTag('orders')
-		revalidatePath('/admin/orders')
+		// Server Action + read-your-own-writes — invalidateOrders (§5.3)
+		invalidateOrders('/admin/orders')
 	}
 	return result
 }

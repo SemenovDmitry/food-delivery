@@ -1,21 +1,16 @@
 'use server'
 
 import { and, eq } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { db } from '@/db'
 import { cartItems, carts, user } from '@/db/schema'
+import { invalidateShop, parseOrError } from '@/lib/actions/kit'
 import { auth } from '@/lib/auth'
 import { CART_COOKIE, getCartLines } from '@/lib/cart'
 import { MAX_QTY } from '@/lib/constants'
 import { authPhoneSchema, linkEmailSchema } from '@/lib/schemas/auth'
 import { getSession } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-
-/** Мутация корзины инвалидирует текущий маршрут (как в cart-actions) */
-function invalidateShop() {
-	revalidatePath('/')
-}
 
 /**
  * SMS-OTP через better-auth (server-to-server). Проверки существования номера —
@@ -33,10 +28,8 @@ async function sendPhoneOtp(phoneNumber: string): Promise<ActionResult<null>> {
 
 /** Вход: телефон должен быть зарегистрирован — иначе «зарегистрируйтесь» (§5.15) */
 export async function sendLoginOtp(phoneRaw: string): Promise<ActionResult<null>> {
-	const parsed = authPhoneSchema.safeParse(phoneRaw)
-	if (!parsed.success) {
-		return { data: null, error: parsed.error.issues[0]?.message ?? 'Введите корректный телефон' }
-	}
+	const parsed = parseOrError(authPhoneSchema, phoneRaw, 'Введите корректный телефон')
+	if (parsed.data === null) return parsed
 
 	const [found] = await db
 		.select({ id: user.id, bannedAt: user.bannedAt, deletedAt: user.deletedAt })
@@ -52,10 +45,8 @@ export async function sendLoginOtp(phoneRaw: string): Promise<ActionResult<null>
 
 /** Регистрация: телефон должен быть свободен — занятый уводит на вход */
 export async function sendRegisterOtp(phoneRaw: string): Promise<ActionResult<null>> {
-	const parsed = authPhoneSchema.safeParse(phoneRaw)
-	if (!parsed.success) {
-		return { data: null, error: parsed.error.issues[0]?.message ?? 'Введите корректный телефон' }
-	}
+	const parsed = parseOrError(authPhoneSchema, phoneRaw, 'Введите корректный телефон')
+	if (parsed.data === null) return parsed
 
 	const [found] = await db
 		.select({ id: user.id })
@@ -75,10 +66,8 @@ export async function linkEmail(emailRaw: string): Promise<ActionResult<{ email:
 	const session = await getSession()
 	if (!session) return { data: null, error: 'Войдите, чтобы привязать email' }
 
-	const parsed = linkEmailSchema.safeParse(emailRaw)
-	if (!parsed.success) {
-		return { data: null, error: parsed.error.issues[0]?.message ?? 'Введите корректный email' }
-	}
+	const parsed = parseOrError(linkEmailSchema, emailRaw, 'Введите корректный email')
+	if (parsed.data === null) return parsed
 	const email = parsed.data
 
 	if (session.user.emailVerified) return { data: null, error: 'Email уже привязан' }

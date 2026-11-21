@@ -3,10 +3,10 @@
 import { createHash } from 'node:crypto'
 import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { eq } from 'drizzle-orm'
-import { revalidatePath, updateTag } from 'next/cache'
 import sharp from 'sharp'
 import { db } from '@/db'
 import { products } from '@/db/schema'
+import { invalidateMenu, uuidOrError } from '@/lib/actions/kit'
 import { imageUrlFor, S3_BUCKET, s3Client } from '@/lib/s3'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
@@ -26,7 +26,8 @@ export async function uploadProductImage(
 ): Promise<ActionResult<{ imageUrl: string; src: string | null }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(productId)) return { data: null, error: 'Товар не найден' }
+	const idError = uuidOrError(productId, 'Товар не найден')
+	if (idError) return { data: null, error: idError }
 	const [product] = await db
 		.select({ id: products.id, imageUrl: products.imageUrl })
 		.from(products)
@@ -74,9 +75,7 @@ export async function uploadProductImage(
 		}
 	}
 
-	updateTag('menu')
-	revalidatePath('/')
-	revalidatePath(`/admin/products/${productId}`)
+	invalidateMenu(`/admin/products/${productId}`)
 	return { data: { imageUrl: key, src: imageUrlFor(key) }, error: null }
 }
 
@@ -86,7 +85,8 @@ export async function removeProductImage(
 ): Promise<ActionResult<{ removed: true }>> {
 	await requireAdmin()
 
-	if (!/^[0-9a-f-]{36}$/i.test(productId)) return { data: null, error: 'Товар не найден' }
+	const idError = uuidOrError(productId, 'Товар не найден')
+	if (idError) return { data: null, error: idError }
 	const [product] = await db
 		.select({ imageUrl: products.imageUrl })
 		.from(products)
@@ -106,8 +106,6 @@ export async function removeProductImage(
 		}
 	}
 
-	updateTag('menu')
-	revalidatePath('/')
-	revalidatePath(`/admin/products/${productId}`)
+	invalidateMenu(`/admin/products/${productId}`)
 	return { data: { removed: true }, error: null }
 }

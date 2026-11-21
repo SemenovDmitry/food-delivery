@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { settings } from '@/db/schema'
+import { parseOrError } from '@/lib/actions/kit'
 import {
 	type DeliverySettingsFormValues,
 	deliverySettingsServerSchema,
@@ -20,10 +21,8 @@ export async function saveDeliverySettings(
 ): Promise<ActionResult<{ saved: true }>> {
 	await requireAdminOnly()
 
-	const parsed = deliverySettingsServerSchema.safeParse(values)
-	if (!parsed.success) {
-		return { data: null, error: parsed.error.issues[0]?.message ?? 'Проверьте поля формы' }
-	}
+	const parsed = parseOrError(deliverySettingsServerSchema, values, 'Проверьте поля формы')
+	if (parsed.data === null) return parsed
 
 	await db.transaction(async (tx) => {
 		const upserts = [

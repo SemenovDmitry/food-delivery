@@ -1,24 +1,19 @@
 'use server'
 
 import { and, count, desc, eq, ne } from 'drizzle-orm'
-import { revalidatePath, updateTag } from 'next/cache'
 import { db } from '@/db'
 import { categories, products } from '@/db/schema'
+import { invalidateMenu, parseOrError, positiveIntOrError } from '@/lib/actions/kit'
 import { plural } from '@/lib/format'
 import { type CategoryFormValues, categoryFormSchema } from '@/lib/schemas/category'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 
 /**
- * CRUD категорий (этап 5, Q17). Все мутации инвалидируют кеш витрины:
- * updateTag('menu') — read-your-own-writes (§5.3/§5.29) — витрина и
+ * CRUD категорий (этап 5, Q17). Все мутации инвалидируют кеш витрины —
+ * invalidateMenu: тег menu — read-your-own-writes (§5.3/§5.29) — витрина и
  * sticky-навигация строятся из getFullMenu с этим тегом.
  */
-function invalidateCatalog() {
-	updateTag('menu')
-	revalidatePath('/')
-	revalidatePath('/admin/categories')
-}
 
 async function slugTaken(slug: string, excludeId?: number): Promise<boolean> {
 	const rows = await db
@@ -37,10 +32,8 @@ export async function createCategory(
 ): Promise<ActionResult<{ id: number }>> {
 	await requireAdmin()
 
-	const parsed = categoryFormSchema.safeParse(values)
-	if (!parsed.success) {
-		return { data: null, error: parsed.error.issues[0]?.message ?? 'Проверьте поля формы' }
-	}
+	const parsed = parseOrError(categoryFormSchema, values, 'Проверьте поля формы')
+	if (parsed.data === null) return parsed
 	if (await slugTaken(parsed.data.slug)) {
 		return { data: null, error: 'Категория с таким slug уже есть' }
 	}
@@ -57,7 +50,7 @@ export async function createCategory(
 		.values({ ...parsed.data, position: (last?.position ?? -1) + 1 })
 		.returning({ id: categories.id })
 
-	invalidateCatalog()
+	invalidateMenu('/admin/categories')
 	return { data: { id: created.id }, error: null }
 }
 
@@ -67,18 +60,17 @@ export async function updateCategory(
 ): Promise<ActionResult<{ id: number }>> {
 	await requireAdmin()
 
-	if (!Number.isInteger(id) || id < 1) return { data: null, error: 'Категория не найдена' }
-	const parsed = categoryFormSchema.safeParse(values)
-	if (!parsed.success) {
-		return { data: null, error: parsed.error.issues[0]?.message ?? 'Проверьте поля формы' }
-	}
+	const idError = positiveIntOrError(id, 'Категория не найдена')
+	if (idError) return { data: null, error: idError }
+	const parsed = parseOrError(categoryFormSchema, values, 'Проверьте поля формы')
+	if (parsed.data === null) return parsed
 	if (await slugTaken(parsed.data.slug, id)) {
 		return { data: null, error: 'Категория с таким slug уже есть' }
 	}
 
 	await db.update(categories).set(parsed.data).where(eq(categories.id, id))
 
-	invalidateCatalog()
+	invalidateMenu('/admin/categories')
 	return { data: { id }, error: null }
 }
 
@@ -106,7 +98,7 @@ export async function reorderCategories(
 		}
 	})
 
-	invalidateCatalog()
+	invalidateMenu('/admin/categories')
 	return { data: { reordered: ids.length }, error: null }
 }
 
@@ -114,7 +106,8 @@ export async function reorderCategories(
 export async function deleteCategory(id: number): Promise<ActionResult<{ deleted: true }>> {
 	await requireAdmin()
 
-	if (!Number.isInteger(id) || id < 1) return { data: null, error: 'Категория не найдена' }
+	const idError = positiveIntOrError(id, 'Категория не найдена')
+	if (idError) return { data: null, error: idError }
 
 	const [{ value: productCount }] = await db
 		.select({ value: count() })
@@ -129,6 +122,6 @@ export async function deleteCategory(id: number): Promise<ActionResult<{ deleted
 
 	await db.delete(categories).where(eq(categories.id, id))
 
-	invalidateCatalog()
+	invalidateMenu('/admin/categories')
 	return { data: { deleted: true }, error: null }
 }

@@ -1,19 +1,14 @@
 'use server'
 
 import { and, eq } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { cartItems, products } from '@/db/schema'
+import { invalidateShop } from '@/lib/actions/kit'
 import { findCartItem, getOrCreateCart } from '@/lib/cart'
 import { MAX_QTY } from '@/lib/constants'
 import { isUuid } from '@/lib/id'
 import { enforceNotBlocked } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-
-/** Мутация корзины инвалидирует текущий маршрут (§11) */
-function invalidateShop() {
-	revalidatePath('/')
-}
 
 export async function addToCart(
 	productId: string,
