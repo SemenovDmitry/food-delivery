@@ -4,7 +4,8 @@ import { orders, paymentMethods, payments } from '@/db/schema'
 import { env } from '@/lib/env'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
-import { getPaymentProvider, signHmac, WEBHOOK_SIGNATURE_HEADER } from '@/lib/payments'
+import { signHmac, WEBHOOK_SIGNATURE_HEADER } from '@/lib/payments'
+import { startOnlinePayment } from '@/lib/payments/online'
 import { getRequestId } from '@/lib/request-id'
 import { paymentConfirmSchema } from '@/lib/schemas/payment'
 
@@ -80,33 +81,27 @@ export async function POST(request: Request): Promise<Response> {
 				{ status: 409 },
 			)
 		}
-		// externalId присваивает провайдер (шов Q6); redirectUrl игнорируем —
-		// пользователь уже на странице провайдера
-		const initiated = await getPaymentProvider().initiate({ orderId, amount: payment.amount })
-		// повторная попытка = та же строка (unique order_id), новый externalId (Q7);
-		// conditional UPDATE — cancelled/paid между select и записью не перезаписываем
-		const updated = await db
-			.update(payments)
-			.set({
-				provider: provider.code,
-				status: 'processing',
-				externalId: initiated.externalId,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(payments.id, payment.id),
-					inArray(payments.status, ['created', 'failed', 'processing']),
-				),
-			)
-			.returning({ id: payments.id })
-		if (updated.length === 0) {
+		// handshake (initiate + жизнь строки) — startOnlinePayment (этап 15):
+		// повторная попытка = та же строка (unique order_id), новый externalId
+		// (Q7); redirectUrl игнорируем — пользователь уже на странице провайдера
+		const started = await startOnlinePayment({
+			orderId,
+			amount: payment.amount,
+			providerCode: provider.code,
+		})
+		if (started.kind === 'conflict') {
+			// cancelled/paid между select и записью — не перезаписываем
 			return Response.json(
 				{ outcome: 'conflict', redirectUrl: `/orders/${orderId}` } satisfies ConfirmError,
-				{
-					status: 409,
-				},
+				{ status: 409 },
 			)
+		}
+		if (started.kind === 'provider-failed') {
+			// initiate бросил (мок не бросает — defensive): та же 500, что и у
+			// loopback-сбоя ниже, без деталей провайдера
+			return Response.json({ error: 'Платёжный провайдер недоступен' } satisfies ConfirmError, {
+				status: 500,
+			})
 		}
 	} else {
 		// «Отмена» на банке: provider/externalId не трогаем, только фаза

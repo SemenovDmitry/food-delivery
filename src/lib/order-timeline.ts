@@ -51,9 +51,9 @@ export function fulfillmentOf(value: string): Fulfillment {
 /**
  * Легальные следующие статусы для админ-смены (этап 5, Q3): только вперёд по
  * цепочке своего fulfillment, назад никогда; `cancelled_by_vendor` — из
- * created|preparing|ready. Оплаченные не отменяются (refund — этап 9):
- * гвард paymentStatus живёт в action, карта статусов об оплате не знает.
- * Чистая (client-safe): опции select'а в /admin/orders и серверная валидация.
+ * created|preparing|ready (опции отмены рендерит UI; серверная легальность
+ * отмен — матрица cancelPath ниже, этап 15). Чистая (client-safe): опции
+ * select'а в /admin/orders и серверная валидация forward-переходов.
  */
 export function nextStatuses(
 	status: OrderStatus,
@@ -75,4 +75,50 @@ export function nextStatuses(
 		default:
 			return []
 	}
+}
+
+/** Кто отменяет заказ (GLOSSARY «Отмена заказа») */
+export type OrderCanceller = 'customer' | 'vendor'
+
+/** Статусы, из которых легальна отмена этим canceller'ом (матрица + WHERE executor'а) */
+export function cancellableFor(cancelledBy: OrderCanceller): readonly OrderStatus[] {
+	return cancelledBy === 'vendor' ? [...CANCELLABLE_STATUSES, 'ready'] : [...CANCELLABLE_STATUSES]
+}
+
+/**
+ * Легальность отмены — единственный источник (этап 15; было: карта nextStatuses
+ * + гварды refund.ts + чек клиента order-tracker'а — три копии одного правила).
+ * Матрица canceller × статус × оплата:
+ * - 'unpaid' — обычная отмена неоплаченного;
+ * - 'refund' — paid + online (исполняет cancelOrderCore, lib/order-transition.ts);
+ * - «Оплаченный заказ отменить нельзя» — страховка on_receipt: деньги получены
+ *   при передаче, возврата нет (недостижимо на активных статусах, матрица не
+ *   должна молча пропустить).
+ * Ошибки — дословные тексты этапов 4/5 (UI не меняется). Чистая (client-safe):
+ * vitest-матрица; клиентский чек кнопки отмены остаётся UX-пред-чеком по
+ * CANCELLABLE_STATUSES, сервер авторитетен.
+ */
+export function cancelPath(
+	cancelledBy: OrderCanceller,
+	status: OrderStatus,
+	/** paymentMethod из text-колонки БД: матрица различает только 'online' */
+	paymentMethod: string,
+	paymentStatus: string,
+): { data: 'unpaid' | 'refund'; error: null } | { data: null; error: string } {
+	if (!(cancellableFor(cancelledBy) as readonly string[]).includes(status)) {
+		return {
+			data: null,
+			error:
+				cancelledBy === 'customer'
+					? 'Заказ уже в работе — отменить нельзя'
+					: 'Недопустимый переход статуса',
+		}
+	}
+	if (paymentStatus === 'paid') {
+		if (paymentMethod !== 'online') {
+			return { data: null, error: 'Оплаченный заказ отменить нельзя' }
+		}
+		return { data: 'refund', error: null }
+	}
+	return { data: 'unpaid', error: null }
 }

@@ -1,11 +1,12 @@
 import { and, eq, inArray, lt, lte, ne, or } from 'drizzle-orm'
 import { db } from '@/db'
-import { orderStatusEvents, orders, payments } from '@/db/schema'
+import { orders } from '@/db/schema'
 import { env } from '@/lib/env'
 import { shortOrderId } from '@/lib/id'
 import { logger } from '@/lib/logger'
 import { ACTIVE_STATUSES, fulfillmentOf, isOrderStatus, nextStatuses } from '@/lib/order-timeline'
 import { transitionOrderStatus } from '@/lib/order-transition'
+import { timeoutExpiredOrder } from '@/lib/payments/timeout'
 import { paymentWindowCutoff } from '@/lib/payments/window'
 
 const log = logger.child({ component: 'autostatus' })
@@ -16,8 +17,9 @@ const log = logger.child({ component: 'autostatus' })
  * продвижение). Тик с reentrancy-флагом, свип ДО продвижения:
  *
  * 1) **Свип — всегда** (dev и prod, корректность а не демо): просроченные
- *    онлайн-заказы (предикат зеркалит TTL-гард webhook-core) → по-заказные
- *    транзакции: cancelled_by_timeout + payment cancelled + событие. Сбой
+ *    онлайн-заказы → по-заказные транзакции через операцию Тайм-аута
+ *    timeoutExpiredOrder (этап 15: одна запись для Свипа и TTL-гарда
+ *    webhook-core — предикат и tx-шейп больше не зеркалятся руками). Сбой
  *    одного заказа не роняет партию. Ленивые TTL-гарды остаются страховкой.
  * 2) **Продвижение** под DEMO_AUTO_STATUS: по-заказный elapsed (updatedAt
  *    старше интервала → один шаг по карте nextStatuses); неоплаченные online
@@ -31,7 +33,7 @@ const log = logger.child({ component: 'autostatus' })
  * границы схемы (нарушение = падение на старте, не молчаливый кламп).
  */
 
-/** Свип просрочки окна оплаты — единственный системный писатель cancelled_by_timeout */
+/** Свип просрочки окна оплаты — батч-caller операции Тайм-аута (писатель — timeout.ts) */
 async function sweepExpiredOnlineOrders(): Promise<number> {
 	const cutoff = paymentWindowCutoff()
 
@@ -50,29 +52,11 @@ async function sweepExpiredOnlineOrders(): Promise<number> {
 	let swept = 0
 	for (const candidate of candidates) {
 		try {
-			await db.transaction(async (tx) => {
-				// шейп ветки expired webhook-core: conditional UPDATE — между выборкой
-				// и транзакцией заказ мог быть оплачен/отменён, тогда БД не трогаем
-				const timedOut = await tx
-					.update(orders)
-					.set({ status: 'cancelled_by_timeout', updatedAt: new Date() })
-					.where(
-						and(
-							eq(orders.id, candidate.id),
-							eq(orders.paymentStatus, 'pending'),
-							inArray(orders.status, [...ACTIVE_STATUSES]),
-						),
-					)
-					.returning({ id: orders.id })
-				if (timedOut.length === 0) return
-				await tx
-					.update(payments)
-					.set({ status: 'cancelled', updatedAt: new Date() })
-					.where(eq(payments.orderId, candidate.id))
-				await tx
-					.insert(orderStatusEvents)
-					.values({ orderId: candidate.id, status: 'cancelled_by_timeout' })
-			})
+			// операция Тайм-аута — каноническая запись; 'already-resolved' = гонка
+			// (заказ оплачен/отменён между выборкой и tx): платёж закрыл тот, кто
+			// разрешил заказ — тихий пропуск
+			const outcome = await db.transaction((tx) => timeoutExpiredOrder(tx, candidate.id))
+			if (outcome === 'already-resolved') continue
 			swept += 1
 			log.info(
 				{ orderId: candidate.id, shortId: shortOrderId(candidate.id) },

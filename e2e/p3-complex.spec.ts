@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import postgres from 'postgres'
 import { DEMO, menuCard, phoneSessionCookies, randomEmail, randomPhone } from './helpers'
 
 /**
@@ -196,4 +197,66 @@ test('P3-5 refund: админ отклоняет оплаченный онлай
 
 	await guestCtx.close()
 	await adminCtx.close()
+})
+
+test('P3-6 тайм-аут окна оплаты: просроченный онлайн-заказ отменяется системой', async ({
+	page,
+}) => {
+	// чекаут онлайн без оплаты — до страницы провайдера (первый e2e-покров
+	// cancelled_by_timeout: в e2e-стеке автоджоба off, сработает TTL-гард ядра)
+	await page.goto('/')
+	await menuCard(page, 'Маргарита').getByRole('button', { name: 'В корзину' }).click()
+	await expect(page.getByText('В корзине 1 товар', { exact: true })).toBeVisible()
+
+	await page.goto('/cart')
+	await page.getByRole('link', { name: 'Перейти к оформлению' }).click()
+	await page.getByLabel('Онлайн-оплата').check()
+	await page.getByLabel('Имя').fill('Е2Е Гость')
+	await page.getByLabel('Телефон').fill('89991234567')
+	await page.getByLabel('Адрес доставки').fill('ул. Тестовая, д. 1')
+	await page.getByRole('button', { name: 'Оформить заказ' }).click()
+	await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\/pay/, { timeout: 20_000 })
+	const orderId = page.url().match(/[0-9a-f-]{36}/)?.[0] ?? ''
+
+	// SQL-сдвиг createdAt за окно (паттерн §5.29) — окно 5 минут, сдвиг 10
+	const sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1, connect_timeout: 3 })
+	try {
+		await sql`UPDATE orders SET created_at = now() - interval '10 minutes' WHERE id = ${orderId}`
+	} finally {
+		await sql.end()
+	}
+
+	// оплата просроченного: confirm → loopback-webhook paid → TTL-гард ядра
+	// (timeoutExpiredOrder) → cancelled_by_timeout + платёж cancelled → 409 expired;
+	// pay-клиент resolve'ит на трекинг (pay-client.tsx: 409 → router.push)
+	await page.getByLabel('Сбербанк').check()
+	await page.getByRole('button', { name: 'Продолжить' }).click()
+	await expect(page.getByText('Оплата через Сбербанк')).toBeVisible()
+	await page.getByRole('button', { name: 'Оплатить', exact: true }).click()
+
+	await expect(page).toHaveURL(new RegExp(`/orders/${orderId}$`), { timeout: 20_000 })
+	await expect(visibleMain(page).getByText('Отменён: не оплачен', { exact: true })).toBeVisible()
+	await expect(
+		visibleMain(page).getByText('Время оплаты истекло — заказ отменён автоматически'),
+	).toBeVisible()
+
+	// БД-верификация (паттерн приёмок): система — писатель, не человек
+	const db = postgres(process.env.E2E_DATABASE_URL!, { max: 1, connect_timeout: 3 })
+	try {
+		const [order] = (await db`SELECT status FROM orders WHERE id = ${orderId}`) as {
+			status: string
+		}[]
+		const [payment] = (await db`SELECT status FROM payments WHERE order_id = ${orderId}`) as {
+			status: string
+		}[]
+		const [event] = (await db`
+			SELECT count(*)::int AS n FROM order_status_events
+			WHERE order_id = ${orderId} AND status = 'cancelled_by_timeout'
+		`) as { n: number }[]
+		expect(order.status).toBe('cancelled_by_timeout')
+		expect(payment.status).toBe('cancelled')
+		expect(event.n).toBe(1)
+	} finally {
+		await db.end()
+	}
 })

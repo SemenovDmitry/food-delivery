@@ -18,13 +18,12 @@ import { MAX_QTY } from '@/lib/constants'
 import { deliveryFeeFor } from '@/lib/delivery'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
-import { refundCancelOrder } from '@/lib/payments/refund'
 import { getRequestId } from '@/lib/request-id'
 
 const log = logger.child({ component: 'orders' })
 
-import { transitionOrderStatus } from '@/lib/order-transition'
-import { getPaymentProvider } from '@/lib/payments'
+import { cancelOrderCore, transitionOrderStatus } from '@/lib/order-transition'
+import { startOnlinePayment } from '@/lib/payments/online'
 import { calcDiscount, isPromoInWindow, toCalcLines } from '@/lib/promo'
 import type { CheckoutFormValues } from '@/lib/schemas/checkout'
 import { checkoutFormSchema } from '@/lib/schemas/checkout'
@@ -154,23 +153,21 @@ export async function createOrder(
 		return order.id
 	})
 
-	// initiate — вне транзакции (внешний вызов не живёт в транзакциях, §5.10).
-	// Провал не откатывает заказ (Q8): payment-строка есть, externalId допишет
-	// confirm при попытке оплаты, пользователь платит через CTA на трекинге
+	// initiate + жизнь payment-строки — startOnlinePayment (этап 15, ВНЕ tx
+	// заказа: внешний вызов не живёт в транзакциях, §5.10). Провал не откатывает
+	// заказ (Q8): payment-строка есть, externalId допишет confirm при попытке
+	// оплаты, пользователь платит через CTA на трекинге
 	if (paymentMethod === 'online') {
-		try {
-			const initiated = await getPaymentProvider().initiate({ orderId, amount: paymentAmount })
-			await db
-				.update(payments)
-				.set({ externalId: initiated.externalId, updatedAt: new Date() })
-				.where(eq(payments.orderId, orderId))
-			payUrl = initiated.redirectUrl
-		} catch (error) {
-			// осознанно warn (не error): это handled-деградация — заказ жив,
-			// оплату клиент сделает позже через CTA на трекинге
+		const started = await startOnlinePayment({ orderId, amount: paymentAmount })
+		if (started.kind === 'started') {
+			payUrl = started.redirectUrl
+		} else {
+			// осознанно warn (не error): handled-деградация — заказ жив, оплату
+			// клиент сделает позже через CTA на трекинге; conflict на свежей
+			// строке — аномалия, та же деградация
 			log.warn(
-				{ err: error, orderId, requestId: await getRequestId() },
-				'createOrder: initiate провайдера упал — оплата позже через CTA',
+				{ orderId, kind: started.kind, requestId: await getRequestId() },
+				'createOrder: initiate не удался — оплата позже через CTA',
 			)
 		}
 	}
@@ -268,15 +265,16 @@ export async function repeatOrder(orderId: string): Promise<ActionResult<{ added
 }
 
 /**
- * Отмена клиентом (этап 4, гриллинг Q12): created|preparing; оплаченный онлайн
- * — refund-отмена (этап 14, lib/payments/refund.ts). Доступ — как у страницы:
- * владелец или держатель uuid-ссылки, отдельной проверки сессии нет. Гонка
- * гасится conditional UPDATE (тексты — дословно, этап 4).
+ * Отмена клиентом (этап 4, гриллинг Q12): легальность — матрица cancelPath,
+ * исполнение — cancelOrderCore (этап 15; оплаченный онлайн — refund-ветка
+ * этапа 14). Доступ — как у страницы: владелец или держатель uuid-ссылки,
+ * отдельной проверки сессии нет. Гонка гасится conditional UPDATE
+ * (тексты — дословно, этап 4).
  */
 export async function cancelOrder(orderId: string): Promise<ActionResult<{ cancelled: true }>> {
 	await enforceNotBlocked()
 
-	const result = await refundCancelOrder(orderId, 'customer', {
+	const result = await cancelOrderCore(orderId, 'customer', {
 		raceError: 'Заказ уже в работе — отменить нельзя',
 	})
 	if (result.data) revalidatePath('/orders')

@@ -1,8 +1,8 @@
 import { and, eq, inArray, notInArray } from 'drizzle-orm'
 import { db } from '@/db'
-import { orderStatusEvents, orders, payments } from '@/db/schema'
+import { orders, payments } from '@/db/schema'
 import { isUuid } from '@/lib/id'
-import { ACTIVE_STATUSES } from '@/lib/order-timeline'
+import { timeoutExpiredOrder } from './timeout'
 import type { WebhookEvent } from './types'
 import { paymentWindowCutoff } from './window'
 
@@ -59,40 +59,26 @@ export async function applyPaymentEvent(event: WebhookEvent): Promise<PaymentEve
 		}
 
 		// 2) TTL-гард (ленивая проверка окна, Q17): просроченный онлайн-заказ
-		// отменяется системой — paid сквозь просрочку не проходит. Conditional
-		// UPDATE по статусу (прецедент cancelOrder): между select и транзакцией
-		// cancelOrder мог успеть отменить заказ — тогда БД не трогаем
+		// отменяется системой — paid сквозь просрочку не проходит. Запись —
+		// операция Тайм-аута (этап 15, timeoutExpiredOrder): условный UPDATE +
+		// платёж + событие внутри tx вебхука; предикат окна остаётся здесь —
+		// он решает, заходим ли в ветку вообще
 		const expired =
 			order.paymentMethod === 'online' &&
 			order.paymentStatus === 'pending' &&
 			order.createdAt < paymentWindowCutoff()
 		if (expired) {
-			const timedOut = await tx
-				.update(orders)
-				.set({ status: 'cancelled_by_timeout', updatedAt: new Date() })
-				.where(
-					and(
-						eq(orders.id, order.id),
-						eq(orders.paymentStatus, 'pending'),
-						inArray(orders.status, [...ACTIVE_STATUSES]), // не-cancelled к этому моменту
-					),
-				)
-				.returning({ id: orders.id })
-			if (timedOut.length === 0) {
-				// гонка: заказ уже отменён (customer/vendor) — как ветка 1
+			const timedOut = await timeoutExpiredOrder(tx, order.id)
+			if (timedOut === 'already-resolved') {
+				// гонка: заказ уже разрешили (customer/vendor/свип) — событие отмены
+				// не наше, но платёж мёртвого заказа закрыть надо (webhook-домен,
+				// как ветка 1)
 				await tx
 					.update(payments)
 					.set({ status: 'cancelled', updatedAt: new Date() })
 					.where(eq(payments.id, payment.id))
 				return 'conflict'
 			}
-			await tx
-				.update(payments)
-				.set({ status: 'cancelled', updatedAt: new Date() })
-				.where(eq(payments.id, payment.id))
-			await tx
-				.insert(orderStatusEvents)
-				.values({ orderId: order.id, status: 'cancelled_by_timeout' })
 			return 'expired'
 		}
 
