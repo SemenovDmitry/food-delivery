@@ -13,14 +13,16 @@ import {
 import type { OrderStatus } from '@/db/schema'
 import { updateOrderStatus } from '@/lib/actions/orders'
 import { STATUS_LABELS } from '@/lib/format'
-import { type Fulfillment, isOrderStatus, nextStatuses } from '@/lib/order-timeline'
+import { isOrderStatus } from '@/lib/order-timeline'
+import { adminStatusOptions } from '@/lib/order-view'
 
 /**
  * Inline-смена статуса в /admin/orders (этап 5, Q10): select показывает только
- * легальные следующие статусы (nextStatuses — та же карта, что валидирует
- * сервер), оптимистика через useOptimistic (паттерн cart-interactive).
- * Терминальный заказ — select задизейблен. Ошибка сервера → toast + откат
- * оптимистики (useOptimistic откатывается сам при конце transition).
+ * легальные следующие статусы — adminStatusOptions (этап 18: карта nextStatuses
+ * + гвард кухни kitchenGated — ОДИН предикат с сервером, не зеркало в JSX),
+ * оптимистика через useOptimistic (паттерн cart-interactive). Терминальный
+ * заказ — select задизейблен. Ошибка сервера → toast + откат оптимистики
+ * (useOptimistic откатывается сам при конце transition).
  */
 export function OrderStatusCell({
 	orderId,
@@ -31,22 +33,20 @@ export function OrderStatusCell({
 }: {
 	orderId: string
 	status: OrderStatus
-	fulfillment: Fulfillment
-	/** этап 9, Q18: неоплаченный онлайн не стартует — select задизейблен с подсказкой */
+	/** text-колонка: строка, fulfillmentOf внутри adminStatusOptions (этап 18) */
+	fulfillment: string
 	paymentMethod: string
 	paymentStatus: string
 }) {
 	const [isPending, startTransition] = useTransition()
 	const [current, applyStatus] = useOptimistic(status, (_cur, next: OrderStatus) => next)
-	const gated = paymentMethod === 'online' && paymentStatus === 'pending'
-	const legalOptions = isOrderStatus(current) ? nextStatuses(current, fulfillment) : []
-	// этап 9, Q18: неоплаченный онлайн не стартует кухней — из опций остаётся
-	// только живой отказ (cancelled_by_vendor); серверный гвард страхует preparing.
-	// Select НЕ дизейблится целиком — иначе админ не смог бы отказать (спека требует обе половины)
-	const options = gated
-		? legalOptions.filter((next) => next === 'cancelled_by_vendor')
-		: legalOptions
-	const disabled = isPending || legalOptions.length === 0
+	const { options, gated } = adminStatusOptions({
+		status: current,
+		fulfillment,
+		paymentMethod,
+		paymentStatus,
+	})
+	const disabled = isPending || options.length === 0
 
 	function change(next: string) {
 		startTransition(async () => {

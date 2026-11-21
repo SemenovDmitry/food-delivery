@@ -10,6 +10,7 @@ import {
 	cancelPath,
 	fulfillmentOf,
 	isOrderStatus,
+	kitchenGated,
 	nextStatuses,
 	type OrderCanceller,
 } from '@/lib/order-timeline'
@@ -92,11 +93,11 @@ export async function transitionOrderStatus(
 		return { data: null, error: 'Недопустимый переход статуса' }
 	}
 
-	// этап 9, Q18: кухня не стартует неоплаченный онлайн-заказ — оплата резервом.
-	// Живой отказ админом неоплаченного не гвардится — человек решает сам
-	// (cancel-ветка выше уходит в cancelOrderCore/матрицу)
-	const isOnlinePending = order.paymentMethod === 'online' && order.paymentStatus === 'pending'
-	if (next === 'preparing' && isOnlinePending) {
+	// этап 9, Q18: кухня не стартует неоплаченный онлайн-заказ — оплата резервом
+	// (kitchenGated — инвариант в одной точке, этап 18: админ-селект фильтрует
+	// опции тем же предикатом). Живой отказ админом неоплаченного не гвардится —
+	// человек решает сам (cancel-ветка выше уходит в cancelOrderCore/матрицу)
+	if (next === 'preparing' && kitchenGated(order)) {
 		return { data: null, error: 'Заказ ожидает оплаты' }
 	}
 

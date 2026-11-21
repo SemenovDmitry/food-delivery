@@ -15,6 +15,7 @@ import {
 import type { OrderStatus } from '@/db/schema'
 import { ORDER_STATUSES } from '@/db/schema'
 import { formatDateTime, formatPrice, STATUS_LABELS } from '@/lib/format'
+import { adminPaymentBadge } from '@/lib/order-view'
 import { adminListHref, adminListParamsSchema, type PerPage } from '@/lib/schemas/admin-list'
 import { getAdminOrders } from '@/queries/orders'
 
@@ -116,7 +117,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<'/admi
 										<OrderStatusCell
 											orderId={order.id}
 											status={order.status as OrderStatus}
-											fulfillment={order.fulfillment === 'pickup' ? 'pickup' : 'delivery'}
+											fulfillment={order.fulfillment}
 											paymentMethod={order.paymentMethod}
 											paymentStatus={order.paymentStatus}
 										/>
@@ -156,27 +157,20 @@ function FilterChip({ label, href, active }: { label: string; href: string; acti
 	)
 }
 
-/** Оплата — бейдж read-only: переворот делает webhook этапа 9 (Q10); refund — этап 14 */
+/** Оплата — бейдж read-only: переворот делает webhook этапа 9 (Q10); refund — этап 14.
+ *  Правила — adminPaymentBadge (этап 18: refunding больше не лживое «Ожидает») */
 function PaymentBadge({ paymentStatus }: { paymentStatus: string }) {
-	if (paymentStatus === 'refunded') {
-		return (
-			<Badge
-				variant='outline'
-				className='border-status-success/30 bg-status-success/10 text-status-success'
-			>
-				Возврат выполнен
-			</Badge>
-		)
-	}
-	const paid = paymentStatus === 'paid'
+	const badge = adminPaymentBadge(paymentStatus)
 	return (
 		<Badge
 			variant='outline'
 			className={
-				paid ? 'border-status-success/30 bg-status-success/10 text-status-success' : undefined
+				badge.tone === 'success'
+					? 'border-status-success/30 bg-status-success/10 text-status-success'
+					: undefined
 			}
 		>
-			{paid ? 'Оплачен' : 'Ожидает'}
+			{badge.label}
 		</Badge>
 	)
 }

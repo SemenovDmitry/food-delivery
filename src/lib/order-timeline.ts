@@ -77,6 +77,17 @@ export function nextStatuses(
 	}
 }
 
+/**
+ * Гвард кухни (этап 9, Q18) — инвариант в ОДНОЙ точке (этап 18): неоплаченный
+ * онлайн-заказ не стартует кухней. Зовут и сервер (order-transition.ts —
+ * «Заказ ожидает оплаты»), и админ-селект (order-view.adminStatusOptions —
+ * фильтр опций до живого отказа): новый гвард правится один раз.
+ * Чистая (client-safe).
+ */
+export function kitchenGated(order: { paymentMethod: string; paymentStatus: string }): boolean {
+	return order.paymentMethod === 'online' && order.paymentStatus === 'pending'
+}
+
 /** Кто отменяет заказ (GLOSSARY «Отмена заказа») */
 export type OrderCanceller = 'customer' | 'vendor'
 

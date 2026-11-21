@@ -2,7 +2,7 @@
 
 import { CircleX, CreditCard, Loader2 } from 'lucide-react'
 import Link from 'next/link'
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { StatusBadge } from '@/components/shop/status-badge'
 import { Badge } from '@/components/ui/badge'
@@ -17,8 +17,9 @@ import {
 	DialogTitle,
 } from '@/components/ui/dialog'
 import { cancelOrder } from '@/lib/actions/orders'
-import { formatDateTime, STATUS_LABELS } from '@/lib/format'
-import { CANCELLABLE_STATUSES, isOrderStatus, isTerminalStatus } from '@/lib/order-timeline'
+import { formatDateTime } from '@/lib/format'
+import { isTerminalStatus } from '@/lib/order-timeline'
+import { orderTrackingView, type PaymentChipView } from '@/lib/order-view'
 
 const POLL_INTERVAL_MS = 25_000
 
@@ -42,8 +43,9 @@ type OrderTrackerProps = {
  * молча ждут следующего тика, терминальный статус замолкает навсегда.
  * 4-бис (2026-11-16): цепочка шагов заменена цветным бейджем статуса.
  * Оплата (этап 9, Q9): платёжный чип ВСЕГДА (виден и держателю uuid — статус
- * оплаты не чувствителен, Q11a-семантика); online+pending → CTA «Оплатить»
- * на страницу провайдера.
+ * оплаты не чувствителен, Q11a-семантика); online+pending → CTA «Оплатить».
+ * Этап 18: презентационные правила (чип/CTA/отмена/баннеры) — order-view
+ * (ЕДИНСТВЕННЫЙ источник), компонент рендерит поля view, не выводит FSM.
  */
 export function OrderTracker({
 	orderId,
@@ -107,49 +109,35 @@ export function OrderTracker({
 		})
 	}
 
-	const statusLabel = isOrderStatus(status) ? STATUS_LABELS[status] : status
-	const canCancel = isOrderStatus(status) && CANCELLABLE_STATUSES.includes(status)
-	const isOnline = initialPaymentMethod === 'online'
-	const canPay = isOnline && paymentStatus === 'pending' && !isTerminalStatus(status)
+	// презентационная вью — одна функция для RSC-начала, поллинга и оптимистики
+	const view = useMemo(
+		() => orderTrackingView({ status, paymentMethod: initialPaymentMethod, paymentStatus }),
+		[status, initialPaymentMethod, paymentStatus],
+	)
 
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle>Статус заказа</CardTitle>
 				<CardAction className='flex items-center gap-2'>
-					<PaymentChip
-						paymentMethod={initialPaymentMethod}
-						paymentStatus={paymentStatus}
-						orderStatus={status}
-					/>
+					<PaymentChipBadge chip={view.paymentChip} />
 					<StatusBadge status={status} className='h-6 px-2.5 text-sm' />
 				</CardAction>
 			</CardHeader>
 			<CardContent className='space-y-4'>
 				{/* смена статуса объявляется скринридеру без перезагрузки (a11y §7) */}
 				<p aria-live='polite' className='sr-only'>
-					Текущий статус: {statusLabel}
+					Текущий статус: {view.statusLabel}
 				</p>
 
-				{/* отмена — баннер (гриллинг Q2); timeout — свой текст (этап 9, Q17).
-				    Оплаченный отменённый — дополнение про возврат (этап 14) */}
-				{status === 'cancelled_by_customer' && (
-					<CancelledBanner text={cancelBannerText('Вы отменили этот заказ', paymentStatus)} />
-				)}
-				{status === 'cancelled_by_vendor' && (
-					<CancelledBanner
-						text={cancelBannerText('Заказ отклонён заведением — не принят', paymentStatus)}
-					/>
-				)}
-				{status === 'cancelled_by_timeout' && (
-					<CancelledBanner text='Время оплаты истекло — заказ отменён автоматически' />
-				)}
+				{/* отмена — баннер вместо таймлайна (гриллинг Q2); тексты — order-view */}
+				{view.cancelBanner && <CancelledBanner text={view.cancelBanner} />}
 
 				<p className='text-xs text-muted-foreground'>
 					Статус обновлён {formatDateTime(statusUpdatedAt)}
 				</p>
 
-				{canPay && (
+				{view.canPay && (
 					<Button asChild className='w-full'>
 						<Link href={`/orders/${orderId}/pay`}>
 							<CreditCard aria-hidden className='size-4' />
@@ -158,7 +146,7 @@ export function OrderTracker({
 					</Button>
 				)}
 
-				{canCancel && (
+				{view.canCancel && (
 					<Button variant='outline' className='w-full' onClick={() => setDialogOpen(true)}>
 						Отменить заказ
 					</Button>
@@ -171,7 +159,7 @@ export function OrderTracker({
 						<DialogTitle>Отменить заказ?</DialogTitle>
 						<DialogDescription>
 							Заказ № {orderId.slice(0, 8)} будет отменён. Действие необратимо.
-							{paymentStatus === 'paid' ? ' Средства вернутся на счёт.' : ''}
+							{view.refundNote ?? ''}
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
@@ -198,70 +186,19 @@ function CancelledBanner({ text }: { text: string }) {
 	)
 }
 
-/** Баннер отмены + возврат (этап 14): оплаченный заказ → дополнение про деньги */
-function cancelBannerText(base: string, paymentStatus: string): string {
-	if (paymentStatus === 'refunded') return `${base} — возврат выполнен`
-	if (paymentStatus === 'paid') return `${base} — средства вернутся на счёт`
-	return base
-}
+/** Тон чипа → классы темы (единственная презентация в компоненте; правила — order-view) */
+const CHIP_TONE_CLASSES = {
+	info: 'border-status-info/30 bg-status-info/10 text-status-info',
+	success: 'border-status-success/30 bg-status-success/10 text-status-success',
+	neutral: 'text-muted-foreground',
+} as const
 
-/**
- * Платёжный чип (этап 9, Q9) — текст, не только цвет (§7): online+pending
- * «Ожидает оплаты» (info-токен), paid «Оплачено» (success); on_receipt
- * «При получении» (нейтральный) — включая оплаченные при передаче (Q21).
- * На отменённых заказах чип скрыт — кроме refund-статусов (этап 14):
- * «Возвращено»/«Возврат выполняется» рядом с «Отменён» — ответ на вопрос
- * «а деньги?» (ревью этапа 9 скрывало «Ожидает оплаты» как шум — возврат
- * информативен).
- */
-function PaymentChip({
-	paymentMethod,
-	paymentStatus,
-	orderStatus,
-}: {
-	paymentMethod: string
-	paymentStatus: string
-	orderStatus: string
-}) {
-	const cancelled = orderStatus.startsWith('cancelled_')
-	if (cancelled && paymentStatus !== 'refunded' && paymentStatus !== 'refunding') {
-		return null // «Ожидает оплаты» рядом с «Отменён» — семантический шум (ревью этапа 9)
-	}
-	if (paymentMethod !== 'online') {
-		// on_receipt: после получения заказ уже оплачен (Q21) — «При получении» без лжи
-		const collected = isTerminalStatus(orderStatus) && paymentStatus === 'paid'
-		return (
-			<Badge variant='outline' className='h-6 px-2.5 text-sm text-muted-foreground'>
-				{collected ? 'Оплачено при получении' : 'При получении'}
-			</Badge>
-		)
-	}
-	if (paymentStatus === 'refunded' || paymentStatus === 'refunding') {
-		return (
-			<Badge
-				variant='outline'
-				className='h-6 border-status-success/30 bg-status-success/10 px-2.5 text-sm text-status-success'
-			>
-				{paymentStatus === 'refunded' ? 'Возвращено' : 'Возврат выполняется'}
-			</Badge>
-		)
-	}
-	if (paymentStatus === 'paid') {
-		return (
-			<Badge
-				variant='outline'
-				className='h-6 border-status-success/30 bg-status-success/10 px-2.5 text-sm text-status-success'
-			>
-				Оплачено
-			</Badge>
-		)
-	}
+/** Dumb-рендер платёжного чипа (этап 18): text и тон приезжают из order-view */
+function PaymentChipBadge({ chip }: { chip: PaymentChipView }) {
+	if (!chip) return null // «Ожидает оплаты» рядом с «Отменён» — семантический шум (ревью этапа 9)
 	return (
-		<Badge
-			variant='outline'
-			className='h-6 border-status-info/30 bg-status-info/10 px-2.5 text-sm text-status-info'
-		>
-			Ожидает оплаты
+		<Badge variant='outline' className={`h-6 px-2.5 text-sm ${CHIP_TONE_CLASSES[chip.tone]}`}>
+			{chip.label}
 		</Badge>
 	)
 }
