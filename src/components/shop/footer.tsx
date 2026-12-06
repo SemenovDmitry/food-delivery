@@ -1,8 +1,8 @@
 import { cacheLife } from 'next/cache'
-import Link from 'next/link'
 import { Suspense } from 'react'
+import NavLink from '@/components/ui/nav-link'
+import Text from '@/components/ui/text'
 
-/** Год в кеше — `new Date()` разрешён только внутри 'use cache' (§5.3) */
 async function FooterYear() {
 	'use cache'
 	cacheLife('days')
@@ -12,27 +12,17 @@ async function FooterYear() {
 export function Footer() {
 	return (
 		<footer className='border-t py-6'>
-			<div className='mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-sm text-muted-foreground sm:flex-row'>
-				<p>
+			<div className='mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row'>
+				<Text variant='muted' size='sm'>
 					©{' '}
-					<Suspense fallback='2026'>
+					<Suspense fallback='2027'>
 						<FooterYear />
 					</Suspense>{' '}
 					Food Delivery — учебный проект
-				</p>
-				<nav aria-label='Навигация в подвале'>
-					<ul className='flex gap-4'>
-						<li>
-							<Link href='/' className='hover:underline'>
-								Меню
-							</Link>
-						</li>
-						<li>
-							<Link href='/promo' className='hover:underline'>
-								Акции
-							</Link>
-						</li>
-					</ul>
+				</Text>
+				<nav aria-label='Навигация в подвале' className='flex gap-4'>
+					<NavLink href='/'>Меню</NavLink>
+					<NavLink href='/promo'>Акции</NavLink>
 				</nav>
 			</div>
 		</footer>

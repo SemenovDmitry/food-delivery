@@ -3,8 +3,8 @@ import {
 	__setSession,
 	type SbSessionState,
 	type SbSessionUser,
-} from '../../../.storybook/mocks/auth-client'
-import { Header } from './header'
+} from '../../../../.storybook/mocks/auth-client'
+import Header from './header'
 
 /**
  * Шапка магазина (этап 0): навигация, GET-поиск, ThemeToggle, AuthArea.
@@ -20,7 +20,7 @@ const meta = {
 		// точное зеркало прод-вывода CartBadge (Σ3): видимая точка + sr-only
 		// текст — без него ссылка корзины безымянна (axe link-name, находка
 		// аудита слайса 3; прод не затронут — CartBadge sr-only всегда рендерит)
-		cartSlot: (
+		cartBadgeSlot: (
 			<>
 				<span
 					aria-hidden

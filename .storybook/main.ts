@@ -66,6 +66,10 @@ const config: StorybookConfig = {
 				replacement: fileURLToPath(new URL('./mocks/payments-actions.ts', import.meta.url)),
 			},
 			{
+				find: '@/lib/actions/search',
+				replacement: fileURLToPath(new URL('./mocks/search-actions.ts', import.meta.url)),
+			},
+			{
 				find: '@/lib/auth-client',
 				replacement: fileURLToPath(new URL('./mocks/auth-client.ts', import.meta.url)),
 			},

@@ -6,15 +6,14 @@ import { MenuNav } from '@/components/shop/menu-nav'
 import { ProductCard } from '@/components/shop/product-card'
 import { PromoCard } from '@/components/shop/promo-card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getFullMenu, type MenuCategory } from '@/queries/menu'
+import { getFullMenu } from '@/queries/menu'
 import { getActivePromotions } from '@/queries/promotions'
 
 /**
  * Главная = меню (§6/§8): «Активные заказы» (этап 4) и «Акции недели» в Suspense,
- * sticky-навигация с scrollspy, поиск `?q` через searchParams в Suspense.
- * Кешируемая оболочка + динамические скоупы.
+ * sticky-навигация с scrollspy. Кешируемая оболочка + динамические скоупы.
  */
-export default async function HomePage({ searchParams }: PageProps<'/'>) {
+export default async function HomePage() {
 	return (
 		<main id='main-content'>
 			{/* fallback=null: у гостя слот пуст — скелетон мигнул бы и исчез (Q10) */}
@@ -37,7 +36,7 @@ export default async function HomePage({ searchParams }: PageProps<'/'>) {
 			</section>
 
 			<Suspense fallback={<MenuSkeleton />}>
-				<MenuSection searchParams={searchParams} />
+				<MenuSection />
 			</Suspense>
 		</main>
 	)
@@ -60,33 +59,19 @@ async function PromotionsRibbon() {
 	)
 }
 
-type SearchParams = Promise<Record<string, string | string[] | undefined>>
-
-async function MenuSection({ searchParams }: { searchParams: SearchParams }) {
+async function MenuSection() {
 	// runtime-граница ДО кеш-запросов: на пререндере сборки нет БД — меню наполняется кешем на первом запросе (§5.3)
 	await connection()
-	const params = await searchParams
-	const query = typeof params.q === 'string' ? params.q.trim().toLowerCase() : ''
-
 	const menu = await getFullMenu()
-	const filtered: MenuCategory[] = query
-		? menu
-				.map((cat) => ({
-					...cat,
-					products: cat.products.filter((p) => p.name.toLowerCase().includes(query)),
-				}))
-				.filter((cat) => cat.products.length > 0)
-		: menu
 
 	return (
 		<div>
-			{/* пилюли только для присутствующих секций — иначе при ?q якоря ведут в никуда */}
-			<MenuNav categories={filtered.map(({ slug, name }) => ({ slug, name }))} />
+			<MenuNav categories={menu.map(({ slug, name }) => ({ slug, name }))} />
 
 			<div className='mx-auto max-w-6xl px-4 pb-16'>
 				<h1 className='sr-only'>Меню доставки</h1>
 
-				{filtered.map((category) => (
+				{menu.map((category) => (
 					<section
 						key={category.slug}
 						id={category.slug}

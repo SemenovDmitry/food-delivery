@@ -28,7 +28,7 @@ export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 /**
  * Identity корзины — ОДНА точка (было: ветка сессия-vs-cookie ×2 в
- * getOrCreateCart и getCartForRead): сессия → userId, гость → cookie-uuid,
+ * getOrCreateCart и findCurrentCart): сессия → userId, гость → cookie-uuid,
  * пусто = корзины нет.
  */
 async function cartOwner(): Promise<{ userId?: string; cookieId?: string }> {
@@ -41,7 +41,7 @@ async function cartOwner(): Promise<{ userId?: string; cookieId?: string }> {
 
 /**
  * Корзина текущего контекста С созданием. Создание (строка + cookie) — только
- * в server actions (request scope); чтения страниц — getCartForRead.
+ * в server actions (request scope); чтения страниц — findCurrentCart.
  */
 export async function getOrCreateCart(): Promise<Cart> {
 	const owner = await cartOwner()
@@ -69,11 +69,7 @@ export async function getOrCreateCart(): Promise<Cart> {
 	return created
 }
 
-/**
- * Корзина текущего контекста БЕЗ создания (чтения страниц /cart, /checkout,
- * бейджа): сессия → корзина по userId, cookie → корзина, иначе null.
- */
-export async function getCartForRead(): Promise<Cart | null> {
+export async function findCurrentCart(): Promise<Cart | null> {
 	const owner = await cartOwner()
 
 	if (owner.userId) {
@@ -87,7 +83,6 @@ export async function getCartForRead(): Promise<Cart | null> {
 	return null
 }
 
-/** Строки корзины с актуальными данными товаров из БД (клиентским спискам не доверять) */
 export async function getCartLines(cartId: string): Promise<CartLine[]> {
 	const rows = await db
 		.select({ product: products, qty: cartItems.qty })

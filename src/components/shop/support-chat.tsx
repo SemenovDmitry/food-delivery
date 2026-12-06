@@ -56,6 +56,8 @@ const ERROR_LABELS: Record<string, string> = {
  * send/read по WS через шлюз, HTTP-фолбэка нет (WS упал → инпут дизейблится).
  * Отправитель рендерит из эха — dedupe по id, echo может обогнать ack.
  */
+
+// TODO: WAT
 export function SupportChat() {
 	const [open, setOpen] = useState(false)
 	const [messages, setMessages] = useState<ChatMessageItem[]>([])

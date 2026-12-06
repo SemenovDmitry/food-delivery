@@ -4,10 +4,6 @@ import { Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
 
-/**
- * Обе иконки рендерятся, видимость через dark: классы —
- * без mounted-состояния (React Compiler линт против set-state-in-effect, §5.8)
- */
 export function ThemeToggle() {
 	const { setTheme, resolvedTheme } = useTheme()
 

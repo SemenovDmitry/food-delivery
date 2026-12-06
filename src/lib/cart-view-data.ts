@@ -3,7 +3,7 @@ import 'server-only'
 import { db } from '@/db'
 import type { Promotion } from '@/db/schema'
 import { categories } from '@/db/schema'
-import { type CartLine, getCartForRead, getCartLines } from '@/lib/cart'
+import { type CartLine, findCurrentCart, getCartLines } from '@/lib/cart'
 import type { CartLineData, CartPromoData, DeliverySettingsData } from '@/lib/cart-types'
 import { formatPrice } from '@/lib/format'
 import { promoStateReason } from '@/lib/promo'
@@ -62,7 +62,7 @@ function toPromoData(
  * скрытые промокоды сюда не попадают — их путь только ввод кода.
  */
 export async function loadCartViewData(): Promise<CartViewData | null> {
-	const cart = await getCartForRead()
+	const cart = await findCurrentCart()
 	const lines = cart ? await getCartLines(cart.id) : []
 	if (!cart || lines.length === 0) return null
 

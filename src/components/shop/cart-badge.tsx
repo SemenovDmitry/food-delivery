@@ -1,19 +1,16 @@
-import { getCartForRead, getCartLines } from '@/lib/cart'
+import { findCurrentCart, getCartLines } from '@/lib/cart'
 import { plural } from '@/lib/format'
 
-/**
- * Σqty корзины в шапке — динамический фрагмент в Suspense-слоте (тикет 07):
- * shell кешируется, счётчик читает cookies. Без тегов — server actions сами
- * пере-рендерят текущий маршрут, при навигации динамика всегда свежая.
- */
 export async function CartBadge() {
-	const cart = await getCartForRead()
+	const cart = await findCurrentCart()
+
 	if (!cart) {
 		return <span className='sr-only'>Корзина пуста</span>
 	}
 
 	const lines = await getCartLines(cart.id)
 	const totalQty = lines.reduce((sum, line) => sum + line.qty, 0)
+
 	if (totalQty === 0) {
 		return <span className='sr-only'>Корзина пуста</span>
 	}
@@ -37,7 +34,11 @@ export function CartBadgeSkeleton() {
 	return (
 		<>
 			<span className='sr-only'>Корзина</span>
-			<div aria-hidden className='h-9 w-9 animate-pulse rounded-md bg-muted' />
+
+			<div
+				aria-hidden
+				className='absolute -right-1.5 -top-1.5 size-4.5 animate-pulse rounded-full bg-muted'
+			/>
 		</>
 	)
 }
