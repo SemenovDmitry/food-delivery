@@ -5,12 +5,13 @@
 //
 // Использование: node run.mjs light|dark [slug-фильтр]
 // Отчёты: lighthouse/<slug>-<theme>/report.html + report.json
-import puppeteer from 'puppeteer-core'
-import lighthouse from 'lighthouse'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import lighthouse from 'lighthouse'
+import puppeteer from 'puppeteer-core'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const THEME = process.argv[2] ?? 'light'
@@ -72,7 +73,13 @@ for (const target of targets) {
 		port: DEBUG_PORT,
 		onlyCategories: ['accessibility'],
 		formFactor: 'desktop',
-		screenEmulation: { mobile: false, width: 1350, height: 940, deviceScaleFactor: 1, disabled: false },
+		screenEmulation: {
+			mobile: false,
+			width: 1350,
+			height: 940,
+			deviceScaleFactor: 1,
+			disabled: false,
+		},
 		maxWaitForLoad: 60_000,
 	})
 	const lhr = run.lhr
@@ -90,7 +97,13 @@ for (const target of targets) {
 			port: DEBUG_PORT,
 			onlyCategories: ['accessibility'],
 			formFactor: 'desktop',
-			screenEmulation: { mobile: false, width: 1350, height: 940, deviceScaleFactor: 1, disabled: false },
+			screenEmulation: {
+				mobile: false,
+				width: 1350,
+				height: 940,
+				deviceScaleFactor: 1,
+				disabled: false,
+			},
 			maxWaitForLoad: 60_000,
 		})
 		const score2 = Math.round(rerun.lhr.categories.accessibility.score * 100)
