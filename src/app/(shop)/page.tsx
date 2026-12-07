@@ -63,10 +63,11 @@ async function MenuSection() {
 	// runtime-граница ДО кеш-запросов: на пререндере сборки нет БД — меню наполняется кешем на первом запросе (§5.3)
 	await connection()
 	const menu = await getFullMenu()
+	const categories = menu.map(({ slug, name }) => ({ slug, name }))
 
 	return (
 		<div>
-			<MenuNav categories={menu.map(({ slug, name }) => ({ slug, name }))} />
+			<MenuNav categories={categories} />
 
 			<div className='mx-auto max-w-6xl px-4 pb-16'>
 				<h1 className='sr-only'>Меню доставки</h1>

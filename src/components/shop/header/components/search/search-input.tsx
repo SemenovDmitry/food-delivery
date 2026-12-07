@@ -1,39 +1,29 @@
 'use client'
 
-import { Search } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useSearchMenu } from '../hooks/use-search-menu'
+import { useOutsideClick } from '@/hooks/use-outside-click'
+import { useProductSearch } from './hooks/use-product-search'
 import SearchDropdown, { SEARCH_LISTBOX_ID, searchOptionId } from './search-dropdown'
-
-const MAX_RESULTS = 8
 
 export default function SearchInput() {
 	const router = useRouter()
+
 	const [query, setQuery] = useState('')
 	const [open, setOpen] = useState(false)
 	const [highlight, setHighlight] = useState(0)
-	const rootRef = useRef<HTMLDivElement>(null)
 
-	const q = query.trim().toLowerCase()
-	const products = useSearchMenu(q !== '')
-	const options = (products ?? [])
-		.filter((p) => p.name.toLowerCase().includes(q))
-		.slice(0, MAX_RESULTS)
+	const rootRef = useRef<HTMLDivElement>(null)
+	const inputRef = useRef<HTMLInputElement>(null)
+
+	const { options, hasQuery, loaded } = useProductSearch(query)
 	const expanded = open && options.length > 0
 
-	// клик мимо — закрыть
-	useEffect(() => {
-		function onPointerDown(e: PointerEvent) {
-			if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-		}
-		document.addEventListener('pointerdown', onPointerDown)
-		return () => document.removeEventListener('pointerdown', onPointerDown)
-	}, [])
+	useOutsideClick(rootRef, () => setOpen(false))
 
-	// открывается существующая модалка товара над каталогом (шаринг-ссылка, §5.22)
 	function select(id: string) {
 		setOpen(false)
 		setQuery('')
@@ -41,20 +31,20 @@ export default function SearchInput() {
 		router.push(`/?product=${id}`)
 	}
 
-	function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-		if (e.key === 'Escape') {
+	function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+		if (event.key === 'Escape') {
 			setOpen(false)
 			return
 		}
-		if (!q || !options.length) return
-		if (e.key === 'ArrowDown') {
-			e.preventDefault()
+		if (!hasQuery || !options.length) return
+		if (event.key === 'ArrowDown') {
+			event.preventDefault()
 			setHighlight((h) => Math.min(h + 1, options.length - 1))
-		} else if (e.key === 'ArrowUp') {
-			e.preventDefault()
+		} else if (event.key === 'ArrowUp') {
+			event.preventDefault()
 			setHighlight((h) => Math.max(h - 1, 0))
-		} else if (e.key === 'Enter') {
-			e.preventDefault()
+		} else if (event.key === 'Enter') {
+			event.preventDefault()
 			select(options[highlight]?.id ?? options[0].id)
 		}
 	}
@@ -69,18 +59,37 @@ export default function SearchInput() {
 					aria-expanded={expanded}
 					aria-label='Поиск по меню'
 					autoComplete='off'
-					className='pr-9'
+					className={hasQuery ? 'pr-17' : 'pr-9'}
+					name='search'
 					onChange={(e) => {
 						setQuery(e.target.value)
 						setHighlight(0)
 						setOpen(true)
 					}}
+					onFocus={() => hasQuery && setOpen(true)}
 					onKeyDown={onKeyDown}
 					placeholder='Найти в меню…'
+					ref={inputRef}
 					role='combobox'
 					type='search'
 					value={query}
 				/>
+				{query ? (
+					<Button
+						aria-label='Очистить'
+						className='absolute top-0.5 right-8'
+						onClick={() => {
+							setQuery('')
+							setHighlight(0)
+							inputRef.current?.focus()
+						}}
+						size='icon-sm'
+						type='button'
+						variant='ghost'
+					>
+						<X aria-hidden className='size-4' />
+					</Button>
+				) : null}
 				<Button
 					aria-label='Найти'
 					className='absolute top-0.5 right-0.5'
@@ -92,10 +101,10 @@ export default function SearchInput() {
 					<Search aria-hidden className='size-4' />
 				</Button>
 
-				{open && q ? (
+				{open && hasQuery ? (
 					<SearchDropdown
 						activeIndex={highlight}
-						loaded={products !== null}
+						loaded={loaded}
 						onSelect={select}
 						options={options}
 					/>

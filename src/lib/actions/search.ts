@@ -11,11 +11,6 @@ export type SearchProduct = {
 	emoji: string
 }
 
-/**
- * Плоское меню для поиска в шапке: клиент грузит его ОДИН раз при первом вводе
- * и фильтрует локально (без debounce и серверных вызовов на каждый keystroke).
- * Чтение из кеша `menu` — инвалидацию делает админ-CRUD (updateTag('menu')).
- */
 export async function getMenuForSearch(): Promise<ActionResult<SearchProduct[]>> {
 	const menu = await getFullMenu()
 	return {

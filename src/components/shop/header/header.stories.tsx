@@ -7,7 +7,7 @@ import {
 import Header from './header'
 
 /**
- * Шапка магазина (этап 0): навигация, GET-поиск, ThemeToggle, AuthArea.
+ * Шапка магазина (этап 0): навигация, GET-поиск, ThemeToggle, UserMenu.
  * Сессия — через мок auth-client (алиас, тикет 05): __setSession из
  * per-story декоратора. cartSlot — статичный эквивалент серверного
  * CartBadge (Suspense-слот рендерится сервером layout'а, в iframe
@@ -58,5 +58,5 @@ export const Guest: Story = { decorators: [sessionDecorator('guest')] }
 /** Авторизованный (emailVerified=true): иконка «Профиль», dropdown закрыт */
 export const Authorized: Story = { decorators: [sessionDecorator(clientUser)] }
 
-/** Загрузка сессии: pulse-скелетон вместо AuthArea */
+/** Загрузка сессии: pulse-скелетон вместо UserMenu */
 export const SessionPending: Story = { decorators: [sessionDecorator('pending')] }

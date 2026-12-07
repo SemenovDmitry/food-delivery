@@ -2,12 +2,11 @@
 
 import { ThemeToggle } from '@/components/theme-toggle'
 import NavLink from '@/components/ui/nav-link'
-
-import AuthArea from './components/auth-area'
 import CartLink from './components/cart-link'
 import Logo from './components/logo'
 import Nav from './components/nav'
-import SearchInput from './components/search-input'
+import { SearchInput } from './components/search'
+import UserMenu from './components/user-menu'
 
 type HeaderProps = {
 	cartBadgeSlot: React.ReactNode
@@ -26,7 +25,7 @@ export default function Header({ cartBadgeSlot }: HeaderProps) {
 				<div className='ml-auto flex items-center gap-2'>
 					<CartLink cartBadgeSlot={cartBadgeSlot} />
 					<ThemeToggle />
-					<AuthArea />
+					<UserMenu />
 				</div>
 			</div>
 		</header>

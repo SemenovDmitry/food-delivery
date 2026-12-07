@@ -142,6 +142,12 @@
 	html {
 		@apply font-sans;
 	}
+	/* Нативный крестик очистки у <input type="search"> (WebKit) — скрываем:
+	   дублирует нашу кнопку-лупу, а query в React-стейте он не сбрасывает */
+	input[type="search"]::-webkit-search-cancel-button {
+		-webkit-appearance: none;
+		appearance: none;
+	}
 }
 /* Плавный скролл к секциям меню — только если пользователь не просил reduce motion (§7) */
 @media (prefers-reduced-motion: no-preference) {

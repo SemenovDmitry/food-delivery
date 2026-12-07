@@ -5,15 +5,12 @@ export const SEARCH_LISTBOX_ID = 'header-search-listbox'
 export const searchOptionId = (index: number) => `search-option-${index}`
 
 type SearchDropdownProps = {
-	/** меню уже загрузилось (иначе — «Загрузка…») */
 	loaded: boolean
-	/** совпадения, уже нарезанные до лимита */
 	options: SearchProduct[]
 	activeIndex: number
 	onSelect: (id: string) => void
 }
 
-/** Попап подсказок: список-листбокс либо состояние «Загрузка…»/«Ничего не найдено». */
 export default function SearchDropdown({
 	loaded,
 	options,
