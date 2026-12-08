@@ -3,25 +3,15 @@ import Link from 'next/link'
 import { StatusBadge } from '@/components/shop/status-badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatPrice } from '@/lib/format'
-import { ACTIVE_STATUSES, isOrderStatus } from '@/lib/order-timeline'
 import { getSession } from '@/lib/session'
 import type { UserOrder } from '@/queries/orders'
-import { getUserOrders } from '@/queries/orders'
+import { getActiveOrders } from '@/queries/orders'
 
-/**
- * «Активные заказы» на главной (этап 4, гриллинг Q10): Suspense-слот над
- * «Акциями недели» — чтение сессии динамическое (§5.3), гость слота не видит.
- * Показываются ВСЕ активные заказы (не один), без поллинга: живое обновление —
- * на странице трекинга. Пусто → слот не рендерится вовсе.
- */
 export async function ActiveOrdersSection() {
 	const session = await getSession()
 	if (!session) return null
 
-	const allOrders = await getUserOrders(session.user.id)
-	const active = allOrders.filter(
-		(entry) => isOrderStatus(entry.order.status) && ACTIVE_STATUSES.includes(entry.order.status),
-	)
+	const active = await getActiveOrders(session.user.id)
 	if (active.length === 0) return null
 
 	return (
@@ -38,14 +28,15 @@ export async function ActiveOrdersSection() {
 	)
 }
 
-/** Вся карточка — ссылка на трекинг (паттерн карточек /orders, 2df9cad) */
 function ActiveOrderCard({ entry }: { entry: UserOrder }) {
 	const { order, items } = entry
-	// формула квитанции: Σ позиций − скидка + доставка
+
+	// TODO: WAT: формула итога снапшота инлайн — дублируется в OrderCard (/orders); кандидат на lib/order-view
 	const total =
 		items.reduce((sum, item) => sum + item.price * item.qty, 0) -
 		order.discountAmount +
 		order.deliveryFee
+
 	const totalQty = items.reduce((sum, item) => sum + item.qty, 0)
 
 	return (
@@ -62,7 +53,6 @@ function ActiveOrderCard({ entry }: { entry: UserOrder }) {
 				<CardHeader>
 					<CardTitle className='flex flex-wrap items-center gap-2'>
 						Заказ № {order.id.slice(0, 8)}
-						{/* фильтр выше пропускает только ACTIVE_STATUSES */}
 						<StatusBadge status={order.status} />
 					</CardTitle>
 				</CardHeader>

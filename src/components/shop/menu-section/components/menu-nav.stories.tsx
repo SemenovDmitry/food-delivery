@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { menuCategories } from './fixtures'
+import { menuCategories } from '@/components/shop/fixtures'
 import { MenuNav } from './menu-nav'
 
 /** Sticky-навигация по категориям: якорный скролл + scrollspy (этап 0) */

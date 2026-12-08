@@ -122,7 +122,6 @@ function OrderCard({ entry, current = false }: { entry: UserOrder; current?: boo
 				<CardHeader>
 					<CardTitle className='flex flex-wrap items-center gap-2'>
 						Заказ № {order.id.slice(0, 8)}
-						{/* status — text-колонка: невалидное значение не маскируем кастомом (ревью S7) */}
 						<StatusBadge status={order.status} />
 					</CardTitle>
 				</CardHeader>

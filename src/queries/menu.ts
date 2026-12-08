@@ -6,6 +6,7 @@ import { categories, products, setItems } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import { imageUrlFor } from '@/lib/s3'
 
+// TODO: WAT: проекция setItems×products (productId/qty/name/price/emoji) написана дважды — getFullMenu и getProduct; вынести в общий select
 export type MenuSetComponent = {
 	productId: string
 	name: string
@@ -32,17 +33,11 @@ export type MenuCategory = {
 	products: MenuProduct[]
 }
 
-/**
- * Полное меню: категории + товары + составы сетов.
- * Кешируется: 'use cache' + hours + тег `menu`; после мутаций меню — revalidateTag('menu') (§5.3).
- */
 export async function getFullMenu(): Promise<MenuCategory[]> {
 	'use cache'
 	cacheLife('hours')
 	cacheTag('menu')
 
-	// порядок витрины задаётся админ-сортировкой (этап 5, Q26): категории по
-	// position, товары внутри категории тоже по position (fallback — id/name)
 	const cats = await db
 		.select()
 		.from(categories)
@@ -64,6 +59,7 @@ export async function getFullMenu(): Promise<MenuCategory[]> {
 		.innerJoin(products, eq(setItems.productId, products.id))
 
 	const componentsBySet = new Map<string, MenuSetComponent[]>()
+
 	for (const item of items) {
 		const list = componentsBySet.get(item.setId) ?? []
 		list.push({

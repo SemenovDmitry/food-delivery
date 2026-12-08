@@ -28,8 +28,8 @@ _Избегать_: float, хранение рублей в БД
 _Избегать_: «текущая цена» в контексте заказа
 
 **Акция**:
-Сущность в `promotions`: `discountType` percent|fixed, скоуп — `categoryId` (null = весь заказ) + `minTotal`, окно `startsAt/endsAt`, `isActive`, `isPublic`. Читается кешируемым `getActivePromotions()` с тегом `promos`; скидку считает `calcDiscount` — единая для корзины, чекаута и apply.
-_Избегать_: скидка (это тип расчёта, не сущность)
+Сущность в `promotions`: `discountType` percent|fixed, скоуп — `categoryId` (null = весь заказ) + `minTotal`, окно `startsAt/endsAt`, `isActive`, `isPublic`. Читается кешируемым `getActivePromotions()` с тегом `promos`; скидку считает `calcDiscount` — единая для корзины, чекаута и apply. Нейминг: UI и доменные швы — `Promo*` (`PromoCard`, `PromoBlock`, `PromoSection`, `promoId`, `applyPromoCode`, тег `promos`); функции чтения — `get*Promotions`, зеркалят имя таблицы.
+_Избегать_: скидка (это тип расчёта, не сущность); `Promotions*` в именах компонентов, `Promos*`-формы
 
 **Промокод**:
 `code` акции (nullable). Безкодовые акции — только реклама в ленте, к корзине не применяются. Ввод кода и ревалидация — на сервере (`applyPromoCode`, `createOrder`).

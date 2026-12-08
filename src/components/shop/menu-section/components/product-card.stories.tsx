@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { margherita, shawarmaForTwo } from './fixtures'
+import { margherita, shawarmaForTwo } from '@/components/shop/fixtures'
 import { ProductCard } from './product-card'
 
 /**

@@ -3,13 +3,10 @@ import { formatPrice } from '@/lib/format'
 
 type PriceLineProps = {
 	price: number
-	/** сумма цен компонентов сета — зачёркнутая старая цена */
 	oldPrice?: number | null
-	/** карточка — обычный размер, модалка/страница — крупный */
 	large?: boolean
 }
 
-/** Цена + зачёркнутая старая + бейдж выгоды — общий блок карточки и деталей (§11) */
 export function PriceLine({ price, oldPrice, large = false }: PriceLineProps) {
 	const saving = oldPrice !== null && oldPrice !== undefined ? oldPrice - price : null
 

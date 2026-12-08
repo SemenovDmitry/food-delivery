@@ -11,14 +11,9 @@ import type { MenuProduct } from '@/queries/menu'
 
 type ProductDetailsProps = {
 	product: MenuProduct
-	/** вызывается после успешного «В корзину» (в модалке — закрыть диалог) */
 	onAdded?: () => void
 }
 
-/**
- * Тело деталей товара (состав, степпер, кнопка с выбранным количеством) —
- * общее для модалки в карточке и fallback-страницы /product/[id].
- */
 export function ProductDetails({ product, onAdded }: ProductDetailsProps) {
 	const [qty, setQty] = useState(1)
 
@@ -59,17 +54,16 @@ export function ProductDetails({ product, onAdded }: ProductDetailsProps) {
 				</div>
 			) : null}
 
-			{/* Степпер количества; значение озвучивается через aria-live */}
 			<div className='flex items-center gap-3'>
 				<span className='text-sm text-muted-foreground'>Количество</span>
 				<Counter
 					value={qty}
 					announceValue
-					onDecrease={() => setQty((q) => Math.max(1, q - 1))}
-					onIncrease={() => setQty((q) => Math.min(MAX_QTY, q + 1))}
+					size='sm'
 					decreaseLabel='Уменьшить количество'
 					increaseLabel='Увеличить количество'
-					valueClassName='font-semibold'
+					onDecrease={() => setQty((q) => Math.max(1, q - 1))}
+					onIncrease={() => setQty((q) => Math.min(MAX_QTY, q + 1))}
 				/>
 			</div>
 

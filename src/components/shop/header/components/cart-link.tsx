@@ -7,7 +7,7 @@ type CartLinkProps = {
 	cartBadgeSlot: React.ReactNode
 }
 
-export default function CartLink({ cartBadgeSlot }: CartLinkProps) {
+export function CartLink({ cartBadgeSlot }: CartLinkProps) {
 	return (
 		<Button variant='ghost' size='sm' asChild className='relative'>
 			<Link href='/cart'>

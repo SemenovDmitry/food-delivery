@@ -1,4 +1,4 @@
-export default function Logo() {
+export function Logo() {
 	return (
 		<span className='text-lg font-bold'>
 			<span aria-hidden>🌯</span> Food Delivery

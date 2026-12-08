@@ -3,6 +3,7 @@
 import { Loader2, ShoppingBag } from 'lucide-react'
 import { useOptimistic, useTransition } from 'react'
 import { toast } from 'sonner'
+
 import { Button } from '@/components/ui/button'
 import { addToCart } from '@/lib/actions/cart'
 
@@ -11,14 +12,9 @@ type AddToCartButtonProps = {
 	qty?: number
 	size?: 'sm' | 'default' | 'lg'
 	fullWidth?: boolean
-	/** колбэк после успешного добавления (в модалке — закрыть диалог) */
 	onAdded?: () => void
 }
 
-/**
- * Кнопка «В корзину»: server action + useOptimistic + toast (§11).
- * Оптимистичный pending даёт мгновенную реакцию до подтверждения сервера.
- */
 export function AddToCartButton({
 	productId,
 	qty = 1,
@@ -31,26 +27,30 @@ export function AddToCartButton({
 		false,
 		(_current, next: boolean) => next,
 	)
+
 	const busy = isPending || optimisticPending
+
+	const onClick = () => {
+		startTransition(async () => {
+			setOptimisticPending(true)
+			const { error } = await addToCart({ productId, qty })
+
+			if (error !== null) {
+				toast.error(error)
+				return
+			}
+
+			toast.success('Добавлено в корзину')
+			onAdded?.()
+		})
+	}
 
 	return (
 		<Button
 			size={size}
 			disabled={busy}
 			className={fullWidth ? 'w-full' : undefined}
-			onClick={() => {
-				startTransition(async () => {
-					setOptimisticPending(true)
-					const result = await addToCart(productId, qty)
-					if (result.error === null) {
-						toast.success('Добавлено в корзину')
-						onAdded?.()
-					} else {
-						toast.error(result.error)
-					}
-					setOptimisticPending(false)
-				})
-			}}
+			onClick={onClick}
 		>
 			{busy ? (
 				<Loader2 aria-hidden className='size-4 animate-spin' />

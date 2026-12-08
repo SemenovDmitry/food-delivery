@@ -1,4 +1,6 @@
-import { asc, count, desc, eq, inArray } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+
 import { db } from '@/db'
 import type { Order, OrderItem, Promotion } from '@/db/schema'
 import { orderItems, orders, promotions } from '@/db/schema'
@@ -34,15 +36,11 @@ export async function getOrderById(orderId: string): Promise<OrderDetails | null
 	return { order, items, promo }
 }
 
-/**
- * Все заказы владельца (история, этап 3): новые сверху + состав одним запросом
- * (без N+1). Без 'use cache' — персональные данные (§11).
- */
-export async function getUserOrders(userId: string): Promise<UserOrder[]> {
+async function fetchUserOrders(userId: string, extraWhere?: SQL): Promise<UserOrder[]> {
 	const userOrders = await db
 		.select()
 		.from(orders)
-		.where(eq(orders.userId, userId))
+		.where(extraWhere ? and(eq(orders.userId, userId), extraWhere) : eq(orders.userId, userId))
 		.orderBy(desc(orders.createdAt))
 	if (userOrders.length === 0) return []
 
@@ -61,6 +59,16 @@ export async function getUserOrders(userId: string): Promise<UserOrder[]> {
 		order,
 		items: items.filter((item) => item.orderId === order.id),
 	}))
+}
+
+/** Все заказы владельца: новые сверху. */
+export function getUserOrders(userId: string): Promise<UserOrder[]> {
+	return fetchUserOrders(userId)
+}
+
+/** Активные заказы владельца — карточка на главной. Их мало по определению. */
+export function getActiveOrders(userId: string): Promise<UserOrder[]> {
+	return fetchUserOrders(userId, inArray(orders.status, [...ACTIVE_STATUSES]))
 }
 
 // ─── Админка (этап 5) ────────────────────────────────────────────────────────

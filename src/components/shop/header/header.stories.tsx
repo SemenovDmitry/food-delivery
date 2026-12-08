@@ -4,7 +4,7 @@ import {
 	type SbSessionState,
 	type SbSessionUser,
 } from '../../../../.storybook/mocks/auth-client'
-import Header from './header'
+import { Header } from './header'
 
 /**
  * Шапка магазина (этап 0): навигация, GET-поиск, ThemeToggle, UserMenu.

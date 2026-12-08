@@ -104,14 +104,12 @@ export function CartInteractive({
 								</div>
 								<div className='flex items-center gap-1'>
 									<Counter
-										size='sm'
 										value={line.qty}
 										disabled={isPending}
-										onDecrease={() => updateQty(line.productId, line.qty - 1)}
-										onIncrease={() => updateQty(line.productId, line.qty + 1)}
 										decreaseLabel={`Убрать одну «${line.name}»`}
 										increaseLabel={`Добавить одну «${line.name}»`}
-										valueClassName='tabular-nums'
+										onDecrease={() => updateQty(line.productId, line.qty - 1)}
+										onIncrease={() => updateQty(line.productId, line.qty + 1)}
 									/>
 									<Button
 										variant='ghost'

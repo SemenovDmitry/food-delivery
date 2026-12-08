@@ -5,32 +5,18 @@ import { MAX_QTY } from '@/lib/constants'
 
 type CounterProps = {
 	value: number
-	onDecrease: () => void
-	onIncrease: () => void
-	/** aria-label уменьшения — контекстный («Убрать одну «Пепперони»») */
 	decreaseLabel: string
-	/** aria-label увеличения */
 	increaseLabel: string
-	/** блокирует обе кнопки (на время серверной мутации) */
 	disabled?: boolean
-	/** нижняя граница значения (по умолчанию 1) */
 	min?: number
-	/** верхняя граница значения (по умолчанию MAX_QTY) */
 	max?: number
-	/** компактный вариант (кнопки size-8, gap-1) — в строках корзины */
 	size?: 'sm' | 'default'
-	/** класс значения («tabular-nums» в корзине, «font-semibold» в товаре) */
-	valueClassName?: string
-	/** aria-live на значении — если степпер не внутри другой live-области */
 	announceValue?: boolean
 	className?: string
+	onDecrease: () => void
+	onIncrease: () => void
 }
 
-/**
- * Степпер количества [−][значение][+] — общий для строк корзины и деталей
- * товара (раньше дублировался дважды). Границы min/max дизейблят кнопки
- * сами — clamping в обработчиках не нужен.
- */
 export function Counter({
 	value,
 	onDecrease,
@@ -41,7 +27,6 @@ export function Counter({
 	min = 1,
 	max = MAX_QTY,
 	size = 'default',
-	valueClassName,
 	announceValue = false,
 	className,
 }: CounterProps) {
@@ -58,10 +43,7 @@ export function Counter({
 			>
 				<Minus aria-hidden className='size-4' />
 			</Button>
-			<span
-				aria-live={announceValue ? 'polite' : undefined}
-				className={cn('w-8 text-center', valueClassName)}
-			>
+			<span aria-live={announceValue ? 'polite' : undefined} className='w-8 text-center'>
 				{value}
 			</span>
 			<Button

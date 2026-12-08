@@ -3,24 +3,6 @@ import type { ZodType } from 'zod'
 import { isUuid } from '@/lib/id'
 import type { ActionResult } from '@/lib/types'
 
-/**
- * Action-кит (этап 16, improve-codebase-architecture №4): общий ритуал Server
- * Actions «гард → парс → mutate → invalidate → ActionResult» — интерфейс кита,
- * тела мутаций остаются у домена. Чего кит НЕ забирает: auth-гарды
- * (requireAdmin/requireAdminOnly/enforceNotBlocked — явные первые строки
- * каждого action, видимая безопасность) и db.transaction (транзакционная
- * дисциплина — у домена).
- *
- * Без 'server-only'-маркера — прецедент env.ts (GLOSSARY «Env-схема»): kit
- * импортируется юнит-тестами vitest; updateTag/revalidatePath за пределами
- * request-контекста не вызываются (тесты не трогают invalidate-*).
- *
- * Гард uuid — канон isUuid (§5.24): inline-копии regex были СЛАБЕЕ канона
- * (пускали 36-символьный мусор из черточек → «invalid input syntax» в Postgres)
- * — переход на кит заодно закрывает латентный класс багов.
- */
-
-/** Парс серверной схемы (§5.31 — без transform'ов): первая ошибка формы или fallback */
 export function parseOrError<T>(
 	schema: ZodType<T>,
 	values: unknown,
@@ -28,9 +10,39 @@ export function parseOrError<T>(
 ): ActionResult<T> {
 	const parsed = schema.safeParse(values)
 	if (!parsed.success) {
+		void logParseFailure(parsed.error.issues)
 		return { data: null, error: parsed.error.issues[0]?.message ?? fallback }
 	}
 	return { data: parsed.data, error: null }
+}
+
+/** Минимальный структурный срез zod-issue для лога — без импорта типов zod (кит лёгкий) */
+type ParseIssue = { code?: string; path: PropertyKey[]; message: string }
+
+/**
+ * Диагностика провала валидации ввода — «какая проверка стрельнула»: code
+ * (invalid_type/too_small/too_big/invalid_format), path, message. Значения НЕ
+ * пишем: точка генерик — завтра через неё пойдёт чекаут с адресом/телефоном.
+ * logger/request-id — динамическими импортами: статический граф кита остаётся
+ * лёгким (node:stream+db в тесты не тянутся). Уровень info: порог DB-sink'а —
+ * warn, error_events — для деградаций, не для кривых запросов.
+ */
+async function logParseFailure(issues: ParseIssue[]): Promise<void> {
+	const [{ logger }, { getRequestId }] = await Promise.all([
+		import('@/lib/logger'),
+		import('@/lib/request-id'),
+	])
+	logger.info(
+		{
+			requestId: await getRequestId(),
+			issues: issues.map((issue) => ({
+				code: issue.code,
+				path: issue.path.map(String).join('.'),
+				message: issue.message,
+			})),
+		},
+		'action input: schema parse failed',
+	)
 }
 
 /** Гард uuid до запроса в БД: возвращает доменную ошибку или null */

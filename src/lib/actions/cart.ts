@@ -3,30 +3,24 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { cartItems, carts, products, promotions } from '@/db/schema'
-import { invalidateShop } from '@/lib/actions/kit'
+import { invalidateShop, parseOrError } from '@/lib/actions/kit'
 import { bumpCartItem, findCartItem, getCartLines, getOrCreateCart } from '@/lib/cart'
 import { MAX_QTY } from '@/lib/constants'
 import { isUuid } from '@/lib/id'
 import { calcDiscount, isPromoInWindow, toCalcLines } from '@/lib/promo'
+import { type AddToCartInput, addToCartInputSchema, CART_INPUT_ERRORS } from '@/lib/schemas/cart'
 import { enforceNotBlocked } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 
-/**
- * Мутации корзины (§5.10) + операции Промокода (этап 17 — переезжают из
- * actions/orders.ts: `carts.promoId` — свойство корзины, не заказа). Наращивание
- * строк — bumpCartItem (кап MAX_QTY в одной точке). Инвалидация —
- * kit.invalidateShop.
- */
-
 export async function addToCart(
-	productId: string,
-	qty = 1,
+	input: AddToCartInput,
 ): Promise<ActionResult<{ productId: string; qty: number }>> {
 	await enforceNotBlocked() // бан/архив режут мутации (этап 5, Q14); гость проходит
-	if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) {
-		return { data: null, error: 'Недопустимое количество' }
-	}
-	if (!isUuid(productId)) return { data: null, error: 'Товар не найден' }
+
+	const parsed = parseOrError(addToCartInputSchema, input, CART_INPUT_ERRORS.qtyInvalid)
+	if (parsed.error !== null) return parsed
+
+	const { productId, qty } = parsed.data
 
 	const [product] = await db
 		.select({ id: products.id })
@@ -34,7 +28,7 @@ export async function addToCart(
 		.where(and(eq(products.id, productId), eq(products.isActive, true)))
 	// isActive: деактивированный (скрытый из каталога, Q16) не добавляется заново;
 	// уже лежащий в корзине — остаётся и заказывается (деактивация корзину не трогает)
-	if (!product) return { data: null, error: 'Товар не найден' }
+	if (!product) return { data: null, error: CART_INPUT_ERRORS.productNotFound }
 
 	const cart = await getOrCreateCart()
 	await db.transaction((tx) => bumpCartItem(tx, cart.id, productId, qty))
