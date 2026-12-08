@@ -28,21 +28,28 @@ type ParseIssue = { code?: string; path: PropertyKey[]; message: string }
  * warn, error_events — для деградаций, не для кривых запросов.
  */
 async function logParseFailure(issues: ParseIssue[]): Promise<void> {
-	const [{ logger }, { getRequestId }] = await Promise.all([
-		import('@/lib/logger'),
-		import('@/lib/request-id'),
-	])
-	logger.info(
-		{
-			requestId: await getRequestId(),
-			issues: issues.map((issue) => ({
-				code: issue.code,
-				path: issue.path.map(String).join('.'),
-				message: issue.message,
-			})),
-		},
-		'action input: schema parse failed',
-	)
+	// юнит-контекст: плавающий импорт разрешается после teardown окружения
+	// (EnvironmentTeardownError на CI) — в тестах диагностика не нужна
+	if (process.env.VITEST) return
+	try {
+		const [{ logger }, { getRequestId }] = await Promise.all([
+			import('@/lib/logger'),
+			import('@/lib/request-id'),
+		])
+		logger.info(
+			{
+				requestId: await getRequestId(),
+				issues: issues.map((issue) => ({
+					code: issue.code,
+					path: issue.path.map(String).join('.'),
+					message: issue.message,
+				})),
+			},
+			'action input: schema parse failed',
+		)
+	} catch {
+		// сбой диагностики молчит — плавающий лог не должен уронить action
+	}
 }
 
 /** Гард uuid до запроса в БД: возвращает доменную ошибку или null */
