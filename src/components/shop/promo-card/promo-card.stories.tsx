@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { promoNoCode, promoShawarma, promoUnlimited } from './fixtures'
+import { promoNoCode, promoShawarma, promoUnlimited } from '../fixtures'
 import { PromoCard } from './promo-card'
 
 /** Карточка акции на /promo и ленте главной — публичные (без кнопок) */

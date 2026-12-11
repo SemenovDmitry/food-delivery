@@ -9,13 +9,6 @@ export const metadata: Metadata = {
 	title: 'Акции',
 }
 
-/**
- * /promo (этап 2): кешируемая оболочка + список в Suspense — страница ЦЕЛИКОМ
- * не кешируется (§5.3): окно акции фильтруется на чтении ВНЕ кеша, иначе
- * отрендеренный список заморозится. Только публичные акции — фильтр isPublic
- * внутри кеша (queries/promotions), скрытые промокоды сюда не попадают.
- * Тизер: без кнопок «Применить» — применение живёт в блоке акций /cart.
- */
 export default function PromoPage() {
 	return (
 		<main id='main-content' className='mx-auto max-w-6xl px-4 pt-6 pb-16'>
@@ -27,7 +20,6 @@ export default function PromoPage() {
 	)
 }
 
-/** runtime-граница ДО кеш-запроса: окно проверяется на каждом чтении (§5.3) */
 async function PromotionsGrid() {
 	await connection()
 	const promos = await getActivePromotions()
@@ -37,7 +29,6 @@ async function PromotionsGrid() {
 	}
 
 	return (
-		// sr-only h2 — уровень между h1 и h3 карточек (a11y §7: без скачков уровней)
 		<section aria-labelledby='active-promos-heading' className='mt-4'>
 			<h2 id='active-promos-heading' className='sr-only'>
 				Активные акции
