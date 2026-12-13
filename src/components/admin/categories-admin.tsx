@@ -1,7 +1,7 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useOptimistic, useRef, useState, useTransition } from 'react'
+import { useEffect, useOptimistic, useState, useTransition } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { SortableList } from '@/components/admin/sortable-list'
@@ -33,17 +33,16 @@ import type { AdminCategoryRow } from '@/queries/categories'
  * reorder требует весь список на экране.
  */
 export function CategoriesAdmin({ categories }: { categories: AdminCategoryRow[] }) {
-	const [confirmed, setConfirmed] = useState(categories)
+	// список = проп с сервера (каждый action ревалидирует /admin/categories);
+	// снимок в useState не держим — после create/update он протухал бы до перезагрузки
 	const [isPending, startTransition] = useTransition()
 	const [optimistic, applyOrder] = useOptimistic(
-		confirmed,
+		categories,
 		(_current: AdminCategoryRow[], next: AdminCategoryRow[]) => next,
 	)
 	const [editing, setEditing] = useState<AdminCategoryRow | null>(null)
 	const [creating, setCreating] = useState(false)
 	const [deleting, setDeleting] = useState<AdminCategoryRow | null>(null)
-	const confirmedRef = useRef(confirmed)
-	confirmedRef.current = confirmed
 
 	function handleReorder(next: AdminCategoryRow[]) {
 		startTransition(async () => {
@@ -51,9 +50,8 @@ export function CategoriesAdmin({ categories }: { categories: AdminCategoryRow[]
 			const result = await reorderCategories(next.map((item) => item.id))
 			if (result.data === null) {
 				toast.error(result.error)
-				return // useOptimistic откатится, confirmed не трогаем
+				return // useOptimistic откатится
 			}
-			setConfirmed(next)
 			toast.success('Порядок сохранён')
 		})
 	}
@@ -66,7 +64,6 @@ export function CategoriesAdmin({ categories }: { categories: AdminCategoryRow[]
 				toast.error(result.error)
 				return
 			}
-			setConfirmed(confirmedRef.current.filter((item) => item.id !== deleting.id))
 			toast.success('Категория удалена')
 			setDeleting(null)
 		})
@@ -164,12 +161,21 @@ function CategoryDialog({
 	const {
 		register,
 		handleSubmit,
+		reset,
 		formState: { errors, isSubmitting },
 	} = useForm<CategoryFormValues>({
 		resolver: zodResolver(categoryFormSchema),
 		mode: 'onTouched',
-		defaultValues: { name: category?.name ?? '', slug: category?.slug ?? '' },
+		// values, не defaultValues: диалог смонтирован всегда, defaultValues
+		// применились бы один раз (с category = null) — форма «Изменить» была бы пустой
+		values: { name: category?.name ?? '', slug: category?.slug ?? '' },
 	})
+
+	// и при каждом открытии — заново: values меняются только со сменой category,
+	// поэтому «Создать»/«Отмена» → «Добавить» снова оставили бы прошлый ввод
+	useEffect(() => {
+		if (open) reset()
+	}, [open, reset])
 
 	async function onSubmit(values: CategoryFormValues) {
 		const result = isEdit ? await updateCategory(category.id, values) : await createCategory(values)

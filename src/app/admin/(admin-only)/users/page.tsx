@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { PerPageSelect } from '@/components/admin/per-page-select'
 import { UsersTable } from '@/components/admin/users-table'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,21 @@ export const metadata: Metadata = { title: 'Пользователи' }
 
 const BASE = '/admin/users'
 
-export default async function AdminUsersPage({ searchParams }: PageProps<'/admin/users'>) {
+export default function AdminUsersPage({ searchParams }: PageProps<'/admin/users'>) {
+	return (
+		<Suspense fallback={null}>
+			<UsersContent searchParams={searchParams} />
+		</Suspense>
+	)
+}
+
+async function UsersContent({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+	// uncached-список + searchParams: своя Suspense-граница в сегменте страницы —
+	// layout-граница не прикрывает soft-nav с ?q=/?page= (§5.33, прецедент /admin/chats)
 	await requireAdminOnly() // users — admin-only (manager → /admin/orders)
 
 	const sp = await searchParams

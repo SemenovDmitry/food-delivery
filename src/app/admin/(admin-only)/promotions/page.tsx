@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { PerPageSelect } from '@/components/admin/per-page-select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -19,9 +20,21 @@ export const metadata: Metadata = { title: 'Акции' }
 
 const BASE = '/admin/promotions'
 
-export default async function AdminPromotionsPage({
+export default function AdminPromotionsPage({ searchParams }: PageProps<'/admin/promotions'>) {
+	return (
+		<Suspense fallback={null}>
+			<PromotionsContent searchParams={searchParams} />
+		</Suspense>
+	)
+}
+
+async function PromotionsContent({
 	searchParams,
-}: PageProps<'/admin/promotions'>) {
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+	// uncached-список + searchParams: своя Suspense-граница в сегменте страницы —
+	// layout-граница не прикрывает soft-nav с ?page=/?perPage= (§5.33, прецедент /admin/chats)
 	const sp = await searchParams
 	const params = adminListParamsSchema.parse({ page: sp.page, perPage: sp.perPage })
 	const { rows, total } = await getAllPromotions({ page: params.page, perPage: params.perPage })

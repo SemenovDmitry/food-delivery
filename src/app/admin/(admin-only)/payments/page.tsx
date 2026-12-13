@@ -1,5 +1,6 @@
 import { asc } from 'drizzle-orm'
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { PaymentMethodsForm } from '@/components/admin/payment-methods-form'
 import { db } from '@/db'
 import { paymentMethods } from '@/db/schema'
@@ -11,7 +12,17 @@ export const metadata: Metadata = { title: 'Способы оплаты' }
  * /admin/payments (этап 9, Q14): тумблеры провайдеров-банков. Гард — как у
  * /admin/settings (влияет на чекаут всего магазина — admin only).
  */
-export default async function AdminPaymentsPage() {
+export default function AdminPaymentsPage() {
+	// своя Suspense-граница в сегменте страницы: Suspense из layout не считается
+	// при валидации instant-навигации Next (§5.33)
+	return (
+		<Suspense fallback={null}>
+			<PaymentsContent />
+		</Suspense>
+	)
+}
+
+async function PaymentsContent() {
 	await requireAdminOnly()
 	const providers = await db.select().from(paymentMethods).orderBy(asc(paymentMethods.position))
 

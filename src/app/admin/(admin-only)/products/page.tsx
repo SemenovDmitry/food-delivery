@@ -1,6 +1,7 @@
 import { cn } from 'cn'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { PerPageSelect } from '@/components/admin/per-page-select'
 import { ProductsReorder } from '@/components/admin/products-reorder'
 import { Badge } from '@/components/ui/badge'
@@ -27,7 +28,21 @@ const BASE = '/admin/products'
  * конкретная категория — режим DnD-порядка (весь список категории без
  * пагинации: позиции глобальны внутри категории, Q27).
  */
-export default async function AdminProductsPage({ searchParams }: PageProps<'/admin/products'>) {
+export default function AdminProductsPage({ searchParams }: PageProps<'/admin/products'>) {
+	return (
+		<Suspense fallback={null}>
+			<ProductsContent searchParams={searchParams} />
+		</Suspense>
+	)
+}
+
+async function ProductsContent({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+	// uncached-списки + searchParams: своя Suspense-граница в сегменте страницы —
+	// layout-граница не прикрывает soft-nav с ?category=/?page= (§5.33, прецедент /admin/chats)
 	const sp = await searchParams
 	const params = adminListParamsSchema.parse({ page: sp.page, perPage: sp.perPage })
 	const rawCategory = typeof sp.category === 'string' ? Number(sp.category) : NaN
@@ -63,7 +78,9 @@ export default async function AdminProductsPage({ searchParams }: PageProps<'/ad
 
 			{activeCategory ? (
 				// режим порядка: DnD по всей категории, пагинации нет
+				// key = сброс локального стейта списка при смене категории (confirmed — снимок items)
 				<ProductsReorder
+					key={activeCategory.id}
 					categoryId={activeCategory.id}
 					categoryName={activeCategory.name}
 					items={await getCategoryProducts(activeCategory.id)}

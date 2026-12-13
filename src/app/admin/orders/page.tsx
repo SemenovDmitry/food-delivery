@@ -1,9 +1,11 @@
 import { cn } from 'cn'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { OrderStatusCell } from '@/components/admin/order-status-cell'
 import { PerPageSelect } from '@/components/admin/per-page-select'
 import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
 	Table,
 	TableBody,
@@ -30,7 +32,30 @@ const GROUP_FILTERS = [
 	{ value: 'terminal', label: 'Завершённые' },
 ] as const
 
-export default async function AdminOrdersPage({ searchParams }: PageProps<'/admin/orders'>) {
+export default function AdminOrdersPage({ searchParams }: PageProps<'/admin/orders'>) {
+	return (
+		<Suspense fallback={<OrdersSkeleton />}>
+			<OrdersContent searchParams={searchParams} />
+		</Suspense>
+	)
+}
+
+function OrdersSkeleton() {
+	return (
+		<div className='space-y-4 pt-6' aria-hidden>
+			<Skeleton className='h-8 w-40 rounded-md' />
+			<Skeleton className='h-64 w-full rounded-lg' />
+		</div>
+	)
+}
+
+async function OrdersContent({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+	// uncached-список + searchParams: своя Suspense-граница в сегменте страницы
+	// (layout-граница не прикрывает soft-nav с ?status=/?page=) — §5.33, прецедент /admin/chats
 	const sp = await searchParams
 	const params = adminListParamsSchema.parse({ page: sp.page, perPage: sp.perPage })
 	const status = typeof sp.status === 'string' ? sp.status : 'all'
