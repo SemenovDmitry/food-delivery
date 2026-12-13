@@ -31,22 +31,11 @@ type CheckoutFormProps = {
 	activePromo: CartPromoData | null
 	delivery: DeliverySettingsData
 	initialFulfillment: CheckoutFormValues['fulfillment']
-	/** prefill из сессии (гость — пустые) */
 	initialName: string
 	initialPhone: string
-	/** ≥1 активного провайдера (этап 9, Q20): false → radio онлайн скрыт */
 	hasActiveProviders: boolean
 }
 
-/**
- * Чекаут (тикет 05): товары read-only, контакты/адрес/комментарий, финальные
- * тоталы, createOrder. Форма — react-hook-form + zod: правила в
- * checkoutFormSchema (тип = z.infer), сервер парсит той же схемой.
- * Серверные ошибки — Dialog-модалка: промо-ошибка уже сняла промо с корзины,
- * повторное «Оформить» проходит без скидки (гриллинг 2026-11-15, Q12).
- * Оплата (этап 9, Q16/Q3): radio «Онлайн-оплата / При получении», дефолт —
- * при получении; онлайн ведёт на страницу провайдера (payUrl из action).
- */
 export function CheckoutForm({
 	lines,
 	activePromo,
@@ -72,7 +61,7 @@ export function CheckoutForm({
 			customerName: initialName,
 			phone: initialPhone,
 			fulfillment: initialFulfillment,
-			paymentMethod: 'on_receipt', // дефолт — при получении (Q3)
+			paymentMethod: 'on_receipt',
 			address: '',
 			comment: '',
 		},

@@ -13,26 +13,15 @@ import { formatPrice } from '@/lib/format'
 import { calcDiscount } from '@/lib/promo'
 
 type PromoBlockProps = {
-	/** активный промо корзины (может быть невалиден — показываем причину) */
 	activePromo: CartPromoData | null
-	/** доступные акции: активные в окне, у всех есть код (безкодовые отфильтрованы) */
 	availablePromos: CartPromoData[]
-	/** текущие строки корзины — eligibility пересчитывается на клиенте при смене qty */
 	lines: CartLineData[]
-	/** предзаполнение поля кода из `?promo=` (спека этапа 1) */
 	promoQuery: string
 }
 
-/**
- * Промо-блок /cart (тикет 04, вёрстка — компактные карточки по просьбе
- * пользователя): применённая из списка акция подсвечивается классом на своей
- * карточке (border-primary), промокод, введённый вручную (его нет в списке),
- * — отдельной плашкой с ✕. Акции не складываются: применение другой
- * заменяет активную (гриллинг 2026-11-15, Q14).
- */
 export function PromoBlock({ activePromo, availablePromos, lines, promoQuery }: PromoBlockProps) {
 	const [isPending, startTransition] = useTransition()
-	/** ошибка поля кода живёт здесь: успех карточки/снятия сбрасывает её (не залипает) */
+
 	const [codeError, setCodeError] = useState<string | null>(null)
 
 	function apply(code: string) {
@@ -57,11 +46,7 @@ export function PromoBlock({ activePromo, availablePromos, lines, promoQuery }: 
 		})
 	}
 
-	/** активная акция есть в списке → подсветка её карточки; нет → плашка (кастомный ввод) */
 	const activeInList = activePromo ? availablePromos.some((p) => p.id === activePromo.id) : false
-	// причины плашки кастомного промо: по состоянию (isActive/окно, сервер) либо
-	// по составу (qty) — голая причина из calcDiscount (этап 17: префикс «Промокод
-	// больше не действует» вводил в заблуждение — акция жива, корзина не подходит)
 	const customQtyDiscount = activePromo && !activeInList ? calcDiscount(lines, activePromo) : null
 	const plateReason = activePromo?.stateReason
 		? activePromo.stateReason
@@ -99,7 +84,6 @@ export function PromoBlock({ activePromo, availablePromos, lines, promoQuery }: 
 					<div className='min-w-0'>
 						<p className='truncate text-sm font-medium'>
 							{activePromo.name}{' '}
-							{/* foreground/80: на bg-primary/5 плашке muted не дотягивает 4.5:1 (axe, этап 13) */}
 							{activePromo.code && <span className='text-foreground/80'>({activePromo.code})</span>}
 						</p>
 						{!plateReason && customQtyDiscount?.applicable ? (
@@ -132,7 +116,6 @@ export function PromoBlock({ activePromo, availablePromos, lines, promoQuery }: 
 
 type PromoOptionCardProps = {
 	promo: CartPromoData
-	/** промо применён — карточка подсвечивается, кнопка заменяется на ✕ */
 	isActive: boolean
 	applicable: boolean
 	discountAmount: number | null
@@ -142,7 +125,6 @@ type PromoOptionCardProps = {
 	onRemove: () => void
 }
 
-/** Карточка доступной акции (компактная вёрстка): имя+условие, кнопка, скидка/причина */
 function PromoOptionCard({
 	promo,
 	isActive,
@@ -161,8 +143,6 @@ function PromoOptionCard({
 					<p className={cn('truncate text-sm font-medium', isActive && 'text-primary')}>
 						{promo.name}
 					</p>
-					{/* foreground/80, не muted: на подсвеченной bg-primary/5 карточке контраст ниже
-				    порога 4.5:1 (axe: color-contrast, аудит сторей этапа 13) */}
 					<p className='truncate text-xs text-foreground/80'>{promo.conditionLabel}</p>
 				</div>
 				{isActive ? (
@@ -202,16 +182,10 @@ function PromoOptionCard({
 
 type PromoCodeFormProps = {
 	initialCode: string
-	/** ошибка принадлежит PromoBlock — сбрасывается при успехе карточек/снятия */
 	error: string | null
 	onErrorChange: (error: string | null) => void
 }
 
-/**
- * Поле ввода кода: ОК disabled при пустом поле (ошибка «Введите промокод» не
- * возникает вовсе), правка ввода сбрасывает устаревшую ошибку — иначе она
- * переживает уход/возврат на страницу (bfcache восстанавливает JS-состояние).
- */
 function PromoCodeForm({ initialCode, error, onErrorChange }: PromoCodeFormProps) {
 	const [code, setCode] = useState(initialCode)
 	const [isPending, startTransition] = useTransition()

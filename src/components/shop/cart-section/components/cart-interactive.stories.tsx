@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { cartLines, cartPromoShawarma, deliverySettings } from '@/components/shop/fixtures'
 import { CartInteractive } from './cart-interactive'
-import { cartLines, cartPromoShawarma, deliverySettings } from './fixtures'
 
 /**
  * Интерактив /cart: optimistic-степперы/удаление, Tabs, тоталы (§5.10).

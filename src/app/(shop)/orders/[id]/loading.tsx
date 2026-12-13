@@ -1,6 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton'
 
-/** Мгновенная оболочка при хард-навигации на /orders/[id] (этап 4) */
 export default function Loading() {
 	return (
 		<main id='main-content' className='mx-auto max-w-2xl px-4 pb-16'>

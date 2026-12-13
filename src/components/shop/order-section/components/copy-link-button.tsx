@@ -4,7 +4,6 @@ import { Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 
-/** «Скопировать ссылку отслеживания» — единственный доступ гостя к заказу (тикет 06) */
 export function CopyLinkButton({ className }: { className?: string }) {
 	return (
 		<Button

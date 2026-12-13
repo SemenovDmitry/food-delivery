@@ -11,10 +11,6 @@ type RepeatOrderButtonProps = {
 	orderId: string
 }
 
-/**
- * «Повторить заказ» (над карточкой квитанции, 2026-11-16): снапшот позиций
- * → текущая корзина → /cart. 0 добавленных = товары больше недоступны.
- */
 export function RepeatOrderButton({ orderId }: RepeatOrderButtonProps) {
 	const router = useRouter()
 	const [isPending, startTransition] = useTransition()

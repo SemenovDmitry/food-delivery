@@ -1,8 +1,3 @@
-/**
- * Хром «сайта провайдера» (этап 9, Q10): pay-страница должна выглядеть как
- * внешний сервис оплаты — шапка магазина, футер и чат-виджет сюда не попадают
- * (они живут в (shop)/layout). Тема — общая (ThemeProvider в корне, §7).
- */
 export default function ProviderLayout({ children }: { children: React.ReactNode }) {
 	return (
 		<div className='flex min-h-svh flex-col bg-muted/40'>

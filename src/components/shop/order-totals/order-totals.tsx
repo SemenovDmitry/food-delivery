@@ -4,17 +4,11 @@ import { formatPrice } from '@/lib/format'
 type OrderTotalsProps = {
 	subtotal: number
 	discountAmount: number
-	/** имя промо для строки «Скидка (…)» */
 	discountLabel?: string | null
 	deliveryCost: number
 	isPickup: boolean
 }
 
-/**
- * Единый блок тоталов заказа: Товары / Скидка / Доставка / Итого (ревью S3 —
- * одна раскладка для /cart, /checkout и квитанции). aria-live на всём блоке;
- * итог считает компонент: товары − скидка + доставка.
- */
 export function OrderTotals({
 	subtotal,
 	discountAmount,

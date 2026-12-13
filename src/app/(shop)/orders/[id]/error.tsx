@@ -1,12 +1,7 @@
 'use client'
 
-import { useEffect } from 'react'
-import { Button } from '@/components/ui/button'
+import { ErrorFallback } from '@/components/shop/error-fallback'
 
-/**
- * Сбой рендера квитанции/трекинга (этап 4): перехват на границе сегмента,
- * layout магазина не ломается. digest — для сопоставления с серверным логом.
- */
 export default function OrderError({
 	error,
 	reset,
@@ -14,21 +9,13 @@ export default function OrderError({
 	error: Error & { digest?: string }
 	reset: () => void
 }) {
-	useEffect(() => {
-		console.error(error)
-	}, [error])
-
 	return (
-		<main
-			id='main-content'
-			className='flex flex-col items-center justify-center gap-4 py-24 text-center'
-		>
-			<p aria-hidden className='text-6xl'>
-				🍽️
-			</p>
-			<h1 className='text-2xl font-bold'>Не удалось загрузить заказ</h1>
-			<p className='text-muted-foreground'>Попробуйте ещё раз — возможно, проблема временная.</p>
-			<Button onClick={reset}>Попробовать снова</Button>
-		</main>
+		<ErrorFallback error={error} reset={reset}>
+			<ErrorFallback.Emoji>🍽️</ErrorFallback.Emoji>
+			<ErrorFallback.Title>Не удалось загрузить заказ</ErrorFallback.Title>
+			<ErrorFallback.Description>
+				Попробуйте ещё раз — возможно, проблема временная.
+			</ErrorFallback.Description>
+		</ErrorFallback>
 	)
 }

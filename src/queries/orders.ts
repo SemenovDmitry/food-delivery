@@ -61,14 +61,14 @@ async function fetchUserOrders(userId: string, extraWhere?: SQL): Promise<UserOr
 	}))
 }
 
-/** Все заказы владельца: новые сверху. */
-export function getUserOrders(userId: string): Promise<UserOrder[]> {
-	return fetchUserOrders(userId)
-}
-
 /** Активные заказы владельца — карточка на главной. Их мало по определению. */
 export function getActiveOrders(userId: string): Promise<UserOrder[]> {
 	return fetchUserOrders(userId, inArray(orders.status, [...ACTIVE_STATUSES]))
+}
+
+/** Терминальные заказы владельца — «История» на /orders. */
+export function getTerminalOrders(userId: string): Promise<UserOrder[]> {
+	return fetchUserOrders(userId, inArray(orders.status, [...TERMINAL_STATUSES]))
 }
 
 // ─── Админка (этап 5) ────────────────────────────────────────────────────────

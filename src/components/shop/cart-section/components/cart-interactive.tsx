@@ -4,6 +4,8 @@ import { Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useOptimistic, useState, useTransition } from 'react'
 import { toast } from 'sonner'
+import { Counter } from '@/components/shop/counter'
+import { OrderTotals } from '@/components/shop/order-totals'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -12,8 +14,7 @@ import { computeTotals } from '@/lib/cart-totals'
 import type { CartLineData, CartPromoData, DeliverySettingsData } from '@/lib/cart-types'
 import type { Fulfillment } from '@/lib/delivery'
 import { formatPrice } from '@/lib/format'
-import { Counter } from './counter'
-import { OrderTotals } from './order-totals'
+
 import { PromoBlock } from './promo-block'
 
 type CartInteractiveProps = {
@@ -24,13 +25,6 @@ type CartInteractiveProps = {
 	promoQuery: string
 }
 
-/**
- * Интерактив /cart (тикеты 03–04): optimistic-степперы и удаление,
- * Tabs «Доставка / Самовывоз» (локальное состояние, в БД не пишется — Q19),
- * полные тоталы с подсказкой бесплатной доставки, переход к оформлению
- * с ?fulfillment=. Итог считает сервер (createOrder) — клиентский расчёт
- * только для мгновенной реакции.
- */
 export function CartInteractive({
 	lines,
 	activePromo,
@@ -137,7 +131,7 @@ export function CartInteractive({
 						<CardTitle>Ваш заказ</CardTitle>
 					</CardHeader>
 					<CardContent className='space-y-4'>
-						{/* Выбор fulfillment — локальный, в заказ попадает из payload чекаута (Q19) */}
+						{/* Выбор fulfillment — локальный, в заказ попадает из payload чекаута */}
 						<Tabs
 							value={fulfillment}
 							onValueChange={(value) => setFulfillment(value as Fulfillment)}

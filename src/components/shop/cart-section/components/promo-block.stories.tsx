@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { cartLines, cartPromoSecret, cartPromoShawarma, margheritaLine } from './fixtures'
+import {
+	cartLines,
+	cartPromoSecret,
+	cartPromoShawarma,
+	margheritaLine,
+} from '@/components/shop/fixtures'
 import { PromoBlock } from './promo-block'
 
 /**
