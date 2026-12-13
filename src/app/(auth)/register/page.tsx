@@ -16,10 +16,6 @@ export default function RegisterPage() {
 	)
 }
 
-/**
- * Гард: сессия без верифицированного email — недоделанная регистрация (Q1/Q5),
- * resume на /email; с верифицированным — на /orders.
- */
 async function RegisterContent() {
 	const session = await getSession()
 	if (session) redirect(session.user.emailVerified ? '/orders' : '/email')
@@ -27,7 +23,6 @@ async function RegisterContent() {
 	return (
 		<Card>
 			<CardHeader>
-				{/* CardTitle — div без asChild: h1 держим сами (один h1 на страницу, §7) */}
 				<h1 className='font-heading text-lg leading-snug font-semibold'>Создать аккаунт</h1>
 				<CardDescription>
 					Регистрация по телефону — код придёт в SMS (демо: 1111). Email привяжете после.

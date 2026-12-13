@@ -17,19 +17,16 @@ export default function EmailLinkPage() {
 	)
 }
 
-/** Гард: без сессии — на вход; email уже верифицирован — делать тут нечего */
 async function EmailLinkContent() {
 	const session = await getSession()
 	if (!session) redirect('/login')
 	if (session.user.emailVerified) redirect('/orders')
 
-	// возобновление: настоящий email уже вводился — префиллим (temp не показываем)
 	const initialEmail = isTempEmail(session.user.email) ? '' : session.user.email
 
 	return (
 		<Card>
 			<CardHeader>
-				{/* CardTitle — div без asChild: h1 держим сами (один h1 на страницу, §7) */}
 				<h1 className='font-heading text-lg leading-snug font-semibold'>Привязка email</h1>
 				<CardDescription>
 					Письмо со случайным кодом — в Mailpit (демо). Email нужен для уведомлений о заказах.

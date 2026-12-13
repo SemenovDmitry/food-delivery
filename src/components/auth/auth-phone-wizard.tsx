@@ -5,11 +5,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { otpErrorText } from '@/components/auth/otp-error-text'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { mergeGuestCartOnAuth, sendLoginOtp, sendRegisterOtp } from '@/lib/actions/auth'
+import { otpErrorText } from '@/lib/auth/otp-error-text'
 import { authClient } from '@/lib/auth-client'
 import {
 	type AuthPhoneFormValues,
@@ -19,16 +19,10 @@ import {
 } from '@/lib/schemas/auth'
 
 type AuthPhoneWizardProps = {
-	/** login — телефон должен существовать; register — должен быть свободен (§5.15) */
 	mode: 'login' | 'register'
 	redirectTo: string
 }
 
-/**
- * Визард «телефон → SMS-код» для /login и /register (этап 3): страницы-близнеца
- * различаются только гардом send-действия и текстами (спека, Q2). После успешного
- * verify — слияние гостевой корзины (ошибка merge вход не блокирует) → redirect.
- */
 export function AuthPhoneWizard({ mode, redirectTo }: AuthPhoneWizardProps) {
 	const router = useRouter()
 	const [step, setStep] = useState<'phone' | 'code'>('phone')
@@ -99,7 +93,6 @@ export function AuthPhoneWizard({ mode, redirectTo }: AuthPhoneWizardProps) {
 					<Input
 						id='sms-code'
 						ref={(el) => {
-							// ref RHF (для значений) + свой ref (фокус при переходе шага)
 							codeRef(el)
 							codeInputRef.current = el
 						}}
