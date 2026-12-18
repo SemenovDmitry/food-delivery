@@ -13,6 +13,26 @@ export type AdminUserRow = {
 	orderCount: number
 }
 
+export type LiveUser = {
+	id: string
+	role: string
+	bannedAt: Date | null
+	deletedAt: Date | null
+}
+
+export async function getLiveUser(userId: string): Promise<LiveUser | null> {
+	const [row] = await db
+		.select({
+			id: user.id,
+			role: user.role,
+			bannedAt: user.bannedAt,
+			deletedAt: user.deletedAt,
+		})
+		.from(user)
+		.where(eq(user.id, userId))
+	return row ?? null
+}
+
 /**
  * Список пользователей для /admin/users (этап 5, Q12/Q24): архивированные
  * (deleted_at IS NOT NULL) скрыты; поиск ?q= — ilike по email/телефону/имени;

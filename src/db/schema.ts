@@ -11,14 +11,6 @@ import {
 	uuid,
 } from 'drizzle-orm/pg-core'
 
-/**
- * Статусы заказа — фиксированное множество (GLOSSARY «Статус заказа»):
- * цепочка created → preparing → ready, ветка по fulfillment
- * (in_delivery → delivered | picked_up), терминальные отмены.
- * `cancelled_by_timeout` (этап 9, Q17) — истекло окно оплаты онлайн-заказа;
- * единственный писатель — система (TTL-гарды lib/payments, свип — автоджоба
- * этапа 10); админ для живого отказа использует cancelled_by_vendor.
- */
 export const ORDER_STATUSES = [
 	'created',
 	'preparing',
@@ -32,23 +24,12 @@ export const ORDER_STATUSES = [
 ] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
-/** refunded (этап 14): заказ оплачен и возвращён — чип «Возвращено» на отменённом */
 export const ORDER_PAYMENT_STATUSES = ['pending', 'paid', 'refunded'] as const
 export type OrderPaymentStatus = (typeof ORDER_PAYMENT_STATUSES)[number]
 
-/**
- * Способы оплаты (этап 9, Q16, GLOSSARY «Онлайн-оплата»): on_receipt — всегда
- * доступен; online — только при ≥1 активном провайдере (payment_methods),
- * кухня не стартует до оплаты, окно — PAYMENT_WINDOW_MINUTES.
- */
 export const PAYMENT_METHODS = ['online', 'on_receipt'] as const
 export type PaymentMethodKind = (typeof PAYMENT_METHODS)[number]
 
-/**
- * refunding/refunded (этап 14): возврат запрошен (деньги у провайдера в
- * обработке) / выполнен. text-колонка без CHECK — без миграции, паттерн
- * cancelled_by_timeout (этап 9).
- */
 export const PAYMENT_STATUSES = [
 	'created',
 	'processing',
