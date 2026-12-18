@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
-import { ListFooter } from '@/components/admin/list-footer'
+import { Paginator } from '@/components/admin/paginator'
+import { PerPageSelect } from '@/components/admin/per-page-select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,7 +15,8 @@ import {
 	TableRow,
 } from '@/components/ui/table'
 import { formatDateTime, formatDiscount, formatPrice } from '@/lib/format'
-import { listParamsSchema } from '@/lib/schemas/admin-list'
+import { listParamsSchema, type PerPage } from '@/lib/schemas/admin-list'
+import { toQueryString } from '@/lib/url'
 import { getAllPromotions } from '@/queries/promotions'
 
 export const metadata: Metadata = { title: 'Акции' }
@@ -33,11 +36,8 @@ async function PromotionsContent({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-	// uncached-список + searchParams: своя Suspense-граница в сегменте страницы —
-	// layout-граница не прикрывает soft-nav с ?page=/?perPage= (§5.33, прецедент /admin/chats)
 	const sp = await searchParams
 	const params = listParamsSchema.parse(sp)
-	const { rows, total } = await getAllPromotions({ page: params.page, perPage: params.perPage })
 
 	return (
 		<div className='space-y-4'>
@@ -48,6 +48,28 @@ async function PromotionsContent({
 				</Button>
 			</div>
 
+			<PromotionsTable page={params.page} perPage={params.perPage} />
+		</div>
+	)
+}
+
+async function PromotionsTable({ page, perPage }: { page: number; perPage: PerPage }) {
+	const { rows, total } = await getAllPromotions({ page, perPage })
+
+	const totalPages = Math.max(1, Math.ceil(total / perPage))
+	const currentPage = Math.min(page, totalPages)
+
+	const setPage = async (next: number) => {
+		'use server'
+		redirect(toQueryString(BASE, { page: next, perPage }))
+	}
+	const setPerPage = async (next: number) => {
+		'use server'
+		redirect(toQueryString(BASE, { page: 1, perPage: next }))
+	}
+
+	return (
+		<>
 			{rows.length === 0 ? (
 				<p className='rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground'>
 					Акций нет
@@ -128,7 +150,15 @@ async function PromotionsContent({
 				</div>
 			)}
 
-			<ListFooter page={params.page} total={total} perPage={params.perPage} />
-		</div>
+			<div className='flex flex-wrap items-center gap-2 text-sm'>
+				<Paginator
+					page={currentPage}
+					totalPages={totalPages}
+					total={total}
+					onPageChange={setPage}
+				/>
+				<PerPageSelect perPage={perPage} onChange={setPerPage} />
+			</div>
+		</>
 	)
 }

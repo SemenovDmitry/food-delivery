@@ -17,11 +17,6 @@ type ReorderItem = {
 	isActive: boolean
 }
 
-/**
- * DnD-сортировка товаров внутри категории (этап 5, Q26): режим включается
- * чипом категории, показывает ВЕСЬ список категории без пагинации — позиции
- * глобальны внутри категории, reorder по странице сломал бы порядок (Q27).
- */
 export function ProductsReorder({
 	categoryId,
 	categoryName,
@@ -65,13 +60,13 @@ export function ProductsReorder({
 				onReorder={handleReorder}
 				ariaLabel={`Товары категории «${categoryName}»`}
 				renderItem={(item) => (
-					<div className='flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-3'>
+					<div className='group relative flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-3'>
 						<span aria-hidden className='text-xl'>
 							{item.emoji}
 						</span>
 						<Link
 							href={`/admin/products/${item.id}`}
-							className='truncate text-sm font-medium underline-offset-2 hover:underline'
+							className='truncate text-sm font-medium underline-offset-2 after:absolute after:inset-0 group-hover:underline'
 						>
 							{item.name}
 						</Link>

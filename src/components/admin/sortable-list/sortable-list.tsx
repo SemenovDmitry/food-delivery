@@ -23,12 +23,6 @@ import type { ReactNode } from 'react'
 
 type SortableItem = { id: string | number }
 
-/**
- * Переиспользуемый vertical sortable-список (этап 5, Q25): мышь (PointerSensor
- * с порогом активации 6px — клики по кнопкам строки не таскают) И клавиатура
- * (KeyboardSensor: Space на ручке → стрелки → Space) — a11y-чеклист §7.
- * Порядок отдаётся наверх через onReorder(items) — оптимистику делает владелец.
- */
 export function SortableList<T extends SortableItem>({
 	items,
 	onReorder,

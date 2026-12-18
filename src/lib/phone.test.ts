@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeRuPhone } from './phone'
+import { normalizeRuPhone, phoneSearchDigits } from './phone'
 
 describe('normalizeRuPhone — канон «+7 XXX XXX-XX-XX» (этап 3)', () => {
 	it('8-ка → +7', () => {
@@ -34,5 +34,29 @@ describe('normalizeRuPhone — канон «+7 XXX XXX-XX-XX» (этап 3)', ()
 	it('короткий/длинный ввод → null', () => {
 		expect(normalizeRuPhone('12345')).toBeNull()
 		expect(normalizeRuPhone('899900000031')).toBeNull()
+	})
+})
+
+describe('phoneSearchDigits — осколок поиска по телефону', () => {
+	it('цифры без маски проходят как есть', () => {
+		expect(phoneSearchDigits('0001')).toBe('0001')
+	})
+
+	it('маска с разделителями → только цифры', () => {
+		expect(phoneSearchDigits('+7 999 000-00-01')).toBe('79990000001')
+	})
+
+	it('полная 11-значная с 8 → 7 (нормализация входа)', () => {
+		expect(phoneSearchDigits('8 999 000-00-01')).toBe('79990000001')
+		expect(phoneSearchDigits('89990000001')).toBe('79990000001')
+	})
+
+	it('короткий осколок с 8 не трогается', () => {
+		expect(phoneSearchDigits('8999')).toBe('8999')
+	})
+
+	it('без цифр → null', () => {
+		expect(phoneSearchDigits('abc')).toBeNull()
+		expect(phoneSearchDigits('')).toBeNull()
 	})
 })

@@ -23,12 +23,13 @@ export const ordersListParamsSchema = listParamsSchema.extend({
 	),
 })
 
-/** /users: свободный поиск; отсутствие/мусор → '' */
+export type OrdersStatusFilter = z.infer<typeof ordersListParamsSchema>['status']
+
 export const usersListParamsSchema = listParamsSchema.extend({
 	q: z.preprocess(first, z.string().catch('')),
+	archived: z.preprocess((value) => first(value) === '1', z.boolean()),
 })
 
-/** /products: id категории > 0; отсутствие/мусор/0 → null (весь список) */
 export const productsListParamsSchema = listParamsSchema.extend({
 	category: z.preprocess(first, z.coerce.number().int().positive().nullable().catch(null)),
 })

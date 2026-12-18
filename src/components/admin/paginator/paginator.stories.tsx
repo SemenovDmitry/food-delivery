@@ -4,8 +4,8 @@ import { Paginator } from './paginator'
 
 /**
  * Пагинатор списков админки (этап 5, Q19; унификация 2026-12-18): глупый
- * рендер, переходы — onPageChange колбэк (владелец стейта — ListFooter, его
- * router.push видит мок-роутер preview как [sb-router] push в консоли).
+ * рендер, переходы — onPageChange колбэк (владелец стейта — страница:
+ * server actions в её табличном компоненте).
  */
 const meta = {
 	title: 'Admin/Paginator',

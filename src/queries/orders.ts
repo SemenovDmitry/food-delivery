@@ -5,6 +5,7 @@ import { db } from '@/db'
 import type { Order, OrderItem, Promotion } from '@/db/schema'
 import { orderItems, orders, promotions } from '@/db/schema'
 import { ACTIVE_STATUSES, isOrderStatus, TERMINAL_STATUSES } from '@/lib/order-timeline'
+import type { OrdersStatusFilter } from '@/lib/schemas/admin-list'
 
 export type OrderDetails = {
 	order: Order
@@ -17,10 +18,6 @@ export type UserOrder = {
 	items: OrderItem[]
 }
 
-/**
- * Заказ с составом-снапшотом и промо (квитанция этапа 1, трекинг этапа 4).
- * Без 'use cache': персональные данные (§11).
- */
 export async function getOrderById(orderId: string): Promise<OrderDetails | null> {
 	const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
 	if (!order) return null
@@ -75,24 +72,16 @@ export function getTerminalOrders(userId: string): Promise<UserOrder[]> {
 
 export type AdminOrderRow = {
 	order: Order
-	/** Σ позиций (шт) */
 	itemCount: number
-	/** формула квитанции: Σ позиций − скидка + доставка */
 	total: number
 }
 
-/**
- * Все заказы для /admin/orders (этап 5, Q10/Q19): фильтр по статусу
- * (все/активные/терминальные/конкретный), новые сверху, пагинация.
- * Без 'use cache' — персональные данные (§11); СВОБОДНО от §5.29: мутации
- * статуса (updateOrderStatus) зовут updateTag('orders') + revalidatePath.
- */
 export async function getAdminOrders({
 	filter,
 	page,
 	perPage,
 }: {
-	filter: string
+	filter: OrdersStatusFilter
 	page: number
 	perPage: number
 }): Promise<{

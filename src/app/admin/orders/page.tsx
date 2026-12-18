@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
+import { ChipLink } from '@/components/admin/chip-link'
 import { OrderStatusCell } from '@/components/admin/order-status-cell'
-import { OrderStatusFilter } from '@/components/admin/order-status-filter'
 import { Paginator } from '@/components/admin/paginator'
 import { PaymentBadge } from '@/components/admin/payment-badge'
 import { PerPageSelect } from '@/components/admin/per-page-select'
@@ -16,15 +16,25 @@ import {
 	TableHeader,
 	TableRow,
 } from '@/components/ui/table'
-import type { OrderStatus } from '@/db/schema'
-import { formatDateTime, formatPrice } from '@/lib/format'
-import { ordersListParamsSchema } from '@/lib/schemas/admin-list'
+import { ORDER_STATUSES, type OrderStatus } from '@/db/schema'
+import { formatDateTime, formatPrice, STATUS_LABELS } from '@/lib/format'
+import {
+	type OrdersStatusFilter,
+	ordersListParamsSchema,
+	type PerPage,
+} from '@/lib/schemas/admin-list'
 import { toQueryString } from '@/lib/url'
 import { getAdminOrders } from '@/queries/orders'
 
 export const metadata: Metadata = { title: 'Заказы' }
 
 const BASE = '/admin/orders'
+
+const GROUP_FILTERS = [
+	{ value: 'all', label: 'Все' },
+	{ value: 'active', label: 'Активные' },
+	{ value: 'terminal', label: 'Завершённые' },
+] as const satisfies readonly { value: OrdersStatusFilter; label: string }[]
 
 export default function AdminOrdersPage({ searchParams }: PageProps<'/admin/orders'>) {
 	return (
@@ -49,40 +59,67 @@ async function OrdersContent({
 	searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
 	const sp = await searchParams
-
 	const params = ordersListParamsSchema.parse(sp)
-
-	const { rows, total } = await getAdminOrders({
-		filter: params.status,
-		page: params.page,
-		perPage: params.perPage,
-	})
-
-	const totalPages = Math.max(1, Math.ceil(total / params.perPage))
-	const page = Math.min(params.page, totalPages)
-
-	// ── Паттерн А: сеттеры — server actions, замкнутые на параметры ЭТОГО
-	// рендера. Каждый клик: POST к action → redirect → новый рендер страницы.
-	// Инварианты списка живут здесь же: смена фильтра/perPage → страница 1.
-	const setStatus = async (next: string) => {
-		'use server'
-		redirect(toQueryString(BASE, { status: next, page: 1, perPage: params.perPage }))
-	}
-	const setPage = async (next: number) => {
-		'use server'
-		redirect(toQueryString(BASE, { status: params.status, page: next, perPage: params.perPage }))
-	}
-	const setPerPage = async (next: number) => {
-		'use server'
-		redirect(toQueryString(BASE, { status: params.status, page: 1, perPage: next }))
-	}
 
 	return (
 		<div className='space-y-4'>
 			<h2 className='text-xl font-semibold'>Заказы</h2>
+			<OrdersFilters status={params.status} perPage={params.perPage} />
+			<OrdersTable status={params.status} page={params.page} perPage={params.perPage} />
+		</div>
+	)
+}
 
-			<OrderStatusFilter status={params.status} onStatusChange={setStatus} />
+function OrdersFilters({ status, perPage }: { status: OrdersStatusFilter; perPage: PerPage }) {
+	return (
+		<div className='flex flex-wrap items-center gap-2'>
+			{GROUP_FILTERS.map((filter) => (
+				<ChipLink
+					key={filter.value}
+					active={status === filter.value}
+					href={toQueryString(BASE, { status: filter.value, page: 1, perPage })}
+				>
+					{filter.label}
+				</ChipLink>
+			))}
+			{ORDER_STATUSES.map((orderStatus) => (
+				<ChipLink
+					key={orderStatus}
+					active={status === orderStatus}
+					href={toQueryString(BASE, { status: orderStatus, page: 1, perPage })}
+				>
+					{STATUS_LABELS[orderStatus]}
+				</ChipLink>
+			))}
+		</div>
+	)
+}
 
+async function OrdersTable({
+	status,
+	page,
+	perPage,
+}: {
+	status: OrdersStatusFilter
+	page: number
+	perPage: PerPage
+}) {
+	const { rows, total } = await getAdminOrders({ filter: status, page, perPage })
+
+	const totalPages = Math.max(1, Math.ceil(total / perPage))
+	const currentPage = Math.min(page, totalPages)
+
+	const setPage = async (next: number) => {
+		'use server'
+		redirect(toQueryString(BASE, { status, page: next, perPage }))
+	}
+	const setPerPage = async (next: number) => {
+		'use server'
+		redirect(toQueryString(BASE, { status, page: 1, perPage: next }))
+	}
+
+	return (
+		<>
 			{rows.length === 0 ? (
 				<p className='rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground'>
 					Заказов нет
@@ -145,11 +182,15 @@ async function OrdersContent({
 				</div>
 			)}
 
-			{/* Пагинатор слева, «на странице» справа (ml-auto в корне PerPageSelect) */}
 			<div className='flex flex-wrap items-center gap-2 text-sm'>
-				<Paginator page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
-				<PerPageSelect perPage={params.perPage} onChange={setPerPage} />
+				<Paginator
+					page={currentPage}
+					totalPages={totalPages}
+					total={total}
+					onPageChange={setPage}
+				/>
+				<PerPageSelect perPage={perPage} onChange={setPerPage} />
 			</div>
-		</div>
+		</>
 	)
 }

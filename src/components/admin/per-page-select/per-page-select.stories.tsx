@@ -4,7 +4,7 @@ import { PerPageSelect } from './per-page-select'
 
 /**
  * Селектор per-page пагинации (этап 5, Q19/Q27): глупый рендер — дисплеит
- * пропс, выбор отдаёт наверх через onChange (владелец стейта — ListFooter).
+ * пропс, выбор отдаёт наверх через onChange (владелец стейта — страница: server actions в её табличном компоненте).
  */
 const meta = {
 	title: 'Admin/PerPageSelect',

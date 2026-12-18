@@ -13,15 +13,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@/components/ui/dialog'
-import { archiveUser, banUser, unbanUser } from '@/lib/actions/users'
+import { archiveUser, banUser, restoreUser, unbanUser } from '@/lib/actions/users'
 import { formatDate } from '@/lib/format'
 import type { AdminUserRow } from '@/queries/users'
 
-/**
- * Таблица пользователей (этап 5, Q12/Q24): роль — display-only (смены роли
- * НЕТ, Q12 — сотрудники только сидером); бан/архив с Dialog и self-guard'ом
- * на сервере. Архивированные скрыты на сервере (deleted_at IS NULL).
- */
 export function UsersTable({
 	rows,
 	currentUserId,
@@ -68,6 +63,18 @@ export function UsersTable({
 			}
 			toast.success(`${row.name} архивирован (заказы сохранены)`)
 			setArchiving(null)
+			router.refresh()
+		})
+	}
+
+	function restore(row: AdminUserRow) {
+		startTransition(async () => {
+			const result = await restoreUser(row.id)
+			if (result.data === null) {
+				toast.error(result.error)
+				return
+			}
+			toast.success(`${row.name} восстановлен`)
 			router.refresh()
 		})
 	}
@@ -131,33 +138,46 @@ export function UsersTable({
 								<td className='px-3 py-2 text-right tabular-nums'>{row.orderCount}</td>
 								<td className='px-3 py-2'>
 									<div className='flex flex-wrap gap-1.5'>
-										{row.bannedAt ? (
+										{row.deletedAt ? (
 											<Button
 												variant='outline'
 												size='sm'
-												disabled={isPending || row.id === currentUserId}
-												onClick={() => unban(row)}
+												disabled={isPending}
+												onClick={() => restore(row)}
 											>
-												Разбанить
+												Восстановить
 											</Button>
 										) : (
-											<Button
-												variant='outline'
-												size='sm'
-												disabled={isPending || row.id === currentUserId}
-												onClick={() => ban(row)}
-											>
-												Забанить
-											</Button>
+											<>
+												{row.bannedAt ? (
+													<Button
+														variant='outline'
+														size='sm'
+														disabled={isPending || row.id === currentUserId}
+														onClick={() => unban(row)}
+													>
+														Разблокировать
+													</Button>
+												) : (
+													<Button
+														variant='outline'
+														size='sm'
+														disabled={isPending || row.id === currentUserId}
+														onClick={() => ban(row)}
+													>
+														Заблокировать
+													</Button>
+												)}
+												<Button
+													variant='destructive'
+													size='sm'
+													disabled={isPending || row.id === currentUserId}
+													onClick={() => setArchiving(row)}
+												>
+													Архивировать
+												</Button>
+											</>
 										)}
-										<Button
-											variant='destructive'
-											size='sm'
-											disabled={isPending || row.id === currentUserId}
-											onClick={() => setArchiving(row)}
-										>
-											Архивировать
-										</Button>
 									</div>
 								</td>
 							</tr>
@@ -172,8 +192,8 @@ export function UsersTable({
 						<DialogTitle>Архивировать пользователя?</DialogTitle>
 						<DialogDescription>
 							«{archiving?.name}» ({archiving?.phoneNumber}) исчезнет из списков и не сможет войти.
-							Его заказы останутся в истории с автором. Восстановление — только через БД (restore-UI
-							нет, Q24).
+							Его заказы останутся в истории с автором. Вернуть — списком «Архив», кнопка
+							«Восстановить».
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>

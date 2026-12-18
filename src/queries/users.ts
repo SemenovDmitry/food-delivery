@@ -1,6 +1,7 @@
-import { and, asc, count, eq, ilike, isNull, or } from 'drizzle-orm'
+import { and, asc, count, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { orders, user } from '@/db/schema'
+import { phoneSearchDigits } from '@/lib/phone'
 
 export type AdminUserRow = {
 	id: string
@@ -10,6 +11,7 @@ export type AdminUserRow = {
 	phoneNumber: string | null
 	createdAt: Date
 	bannedAt: Date | null
+	deletedAt: Date | null
 	orderCount: number
 }
 
@@ -34,33 +36,42 @@ export async function getLiveUser(userId: string): Promise<LiveUser | null> {
 }
 
 /**
- * Список пользователей для /admin/users (этап 5, Q12/Q24): архивированные
- * (deleted_at IS NOT NULL) скрыты; поиск ?q= — ilike по email/телефону/имени;
+ * Список пользователей для /admin/users (этап 5, Q12/Q24): по умолчанию видны
+ * активные (deleted_at IS NULL), archived=1 — только архив; поиск ?q= — ilike
+ * по email/телефону/имени, плюс телефон по цифрам запроса (храним в маске
+ * «+7 XXX XXX-XX-XX» — осколок «0001» без цифровой ветки не находится).
  * Σзаказов left join'ом (без N+1). Пагинация (Q19). Без кеша: админские данные.
  */
 export async function getUsersList({
 	q,
 	page,
 	perPage,
+	archived,
 }: {
 	q: string
 	page: number
 	perPage: number
+	archived: boolean
 }): Promise<{
 	rows: AdminUserRow[]
 	total: number
 }> {
 	const search = q.trim()
+	const life = archived ? isNotNull(user.deletedAt) : isNull(user.deletedAt)
+	const phoneDigits = phoneSearchDigits(search)
 	const where = search
 		? and(
-				isNull(user.deletedAt),
+				life,
 				or(
 					ilike(user.email, `%${search}%`),
 					ilike(user.phoneNumber, `%${search}%`),
 					ilike(user.name, `%${search}%`),
+					phoneDigits
+						? ilike(sql`regexp_replace(${user.phoneNumber}, '[^0-9]', '', 'g')`, `%${phoneDigits}%`)
+						: undefined,
 				),
 			)
-		: isNull(user.deletedAt)
+		: life
 
 	const rows = await db
 		.select({
@@ -71,6 +82,7 @@ export async function getUsersList({
 			phoneNumber: user.phoneNumber,
 			createdAt: user.createdAt,
 			bannedAt: user.bannedAt,
+			deletedAt: user.deletedAt,
 			orderCount: count(orders.id),
 		})
 		.from(user)

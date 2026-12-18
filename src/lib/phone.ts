@@ -16,3 +16,15 @@ export function normalizeRuPhone(input: string): string | null {
 
 	return `+7 ${normalized.slice(1, 4)} ${normalized.slice(4, 7)}-${normalized.slice(7, 9)}-${normalized.slice(9, 11)}`
 }
+
+/**
+ * Осколок поиска по телефону из произвольного запроса: только цифры; полная
+ * 11-значная маска с ведущей «8» переводится в «7» — та же нормализация, что
+ * и в normalizeRuPhone. null — цифр в запросе нет, телефонная ветка поиска
+ * не участвует.
+ */
+export function phoneSearchDigits(query: string): string | null {
+	const digits = query.replace(/\D/g, '')
+	if (digits.length === 0) return null
+	return digits.length === 11 && digits.startsWith('8') ? `7${digits.slice(1)}` : digits
+}

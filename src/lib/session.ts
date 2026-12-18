@@ -42,7 +42,6 @@ export async function requireAdmin(): Promise<{ role: 'admin' | 'manager'; userI
 	return { role: live.role, userId: live.id }
 }
 
-/** Гард admin-only страниц: manager → тихий redirect на заказы, без 403 (Q2) */
 export async function requireAdminOnly(): Promise<{ role: 'admin'; userId: string }> {
 	const { role, userId } = await requireAdmin()
 	if (role !== 'admin') redirect('/admin/orders')
