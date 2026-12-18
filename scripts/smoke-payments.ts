@@ -3,20 +3,19 @@ import { eq } from 'drizzle-orm'
 import postgres from 'postgres'
 import { db } from '../src/db'
 import { orderItems, orderStatusEvents, orders, payments } from '../src/db/schema'
+import { env } from '../src/lib/env'
 import { getPaymentProvider, signHmac } from '../src/lib/payments'
 
 /**
  * Смоук ядра этапа 9 (тикет 02): исходы applyPaymentEvent против реальной БД.
  * Фабрикует заказ+payment, прогоняет paid/duplicate/cancel/expired, чистит за
- * собой. Запуск: PAYMENTS_WEBHOOK_SECRET=dev-secret npx tsx scripts/smoke-payments.ts
+ * собой. Запуск: npx tsx scripts/smoke-payments.ts (env в lenient-режиме —
+ * фолбэки dev-БД :5560 и dev-секрета берутся из lib/env.ts).
  */
 
-const client = postgres(
-	process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5560/food_delivery',
-	{ max: 2 },
-)
+const client = postgres(env.DATABASE_URL, { max: 2 })
 
-const secret = process.env.PAYMENTS_WEBHOOK_SECRET ?? 'dev-secret'
+const secret = env.PAYMENTS_WEBHOOK_SECRET
 
 async function makeFixtures(paymentStatus: 'pending' | 'paid', createdAt: Date) {
 	const orderId = randomUUID()

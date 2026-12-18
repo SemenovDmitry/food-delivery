@@ -22,10 +22,10 @@ import {
 	upsertMessage,
 } from '@/lib/chat-client'
 import { formatDateTime } from '@/lib/format'
+import { WS_GATEWAY_URL } from '@/lib/public-env'
 import { CHAT_TEXT_MAX, chatMessageTextSchema } from '@/lib/schemas/chat'
 import type { ChatServerMessage } from '@/lib/ws-protocol'
 
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? 'ws://localhost:3001'
 const RECONNECT_MAX_MS = 10_000
 
 export type OperatorThread = {
@@ -122,7 +122,7 @@ export function ChatConsole({ initialThreads }: { initialThreads: OperatorThread
 		) {
 			return
 		}
-		const ws = new WebSocket(WS_URL)
+		const ws = new WebSocket(WS_GATEWAY_URL)
 		wsRef.current = ws
 		ws.onopen = () => {
 			const wasReconnect = attemptRef.current > 0

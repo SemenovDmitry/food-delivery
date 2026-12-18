@@ -70,6 +70,8 @@ const envSchema = z.object({
 		z.coerce.number().int().min(1).max(60).default(5),
 	),
 	LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+	/** Next инжектит сам ('development'|'production'|'test'); seed/smoke через tsx идут без — undefined валиден */
+	NODE_ENV: z.enum(['development', 'production', 'test']).optional(),
 })
 
 /**

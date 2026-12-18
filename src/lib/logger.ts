@@ -70,7 +70,7 @@ class ErrorEventsSink extends Writable {
 }
 
 const streams: pino.StreamEntry[] = []
-if (process.env.NODE_ENV !== 'production') {
+if (env.NODE_ENV !== 'production') {
 	// dev: pretty ЗАМЕНЯЕТ сырой stdout (иначе дубль каждой строки)
 	streams.push({
 		level: 'trace',
@@ -88,7 +88,7 @@ streams.push({ level: 'warn', stream: new ErrorEventsSink() })
 export const logger = pino(
 	{
 		level: env.LOG_LEVEL,
-		base: { service: 'food-delivery', env: process.env.NODE_ENV },
+		base: { service: 'food-delivery', env: env.NODE_ENV },
 	},
 	pino.multistream(streams),
 )

@@ -19,6 +19,8 @@ const envSchema = z.object({
 	WS_ALLOWED_ORIGINS: z.string().min(1).default('http://localhost:3000'),
 	/** Уровень структурных логов pino (этап 11, Q9); дефолт info — как в app */
 	LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+	/** В dev (`pnpm dev:gateway`) unset → 'production' — как прежний фолбэк logger'а */
+	NODE_ENV: z.enum(['development', 'production', 'test']).default('production'),
 })
 
 const parsed = envSchema.safeParse(process.env)

@@ -23,6 +23,7 @@ import {
 	upsertMessage,
 } from '@/lib/chat-client'
 import { formatDateTime } from '@/lib/format'
+import { WS_GATEWAY_URL } from '@/lib/public-env'
 import { CHAT_TEXT_MAX, chatMessageTextSchema } from '@/lib/schemas/chat'
 import type { ChatServerMessage } from '@/lib/ws-protocol'
 
@@ -30,7 +31,6 @@ const UNREAD_POLL_MS = 30_000
 const RECONNECT_MAX_MS = 15_000
 /** Флаг «чат открывали хотя бы раз» — поллинг бейджа стартует только после него (Q3) */
 const STORAGE_FLAG = 'chat-used'
-const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? 'ws://localhost:3001'
 
 type InitResponse = {
 	threadId: string
@@ -114,7 +114,7 @@ export function SupportChat() {
 			return
 		}
 		intentionalCloseRef.current = false
-		const ws = new WebSocket(WS_URL)
+		const ws = new WebSocket(WS_GATEWAY_URL)
 		wsRef.current = ws
 		ws.onopen = () => {
 			const wasReconnect = reconnectAttemptRef.current > 0

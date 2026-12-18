@@ -8,5 +8,5 @@ import { env } from './env.js'
  */
 export const logger = pino({
 	level: env.LOG_LEVEL,
-	base: { service: 'ws-gateway', env: process.env.NODE_ENV ?? 'production' },
+	base: { service: 'ws-gateway', env: env.NODE_ENV },
 })
