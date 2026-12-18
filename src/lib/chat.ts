@@ -6,6 +6,7 @@ import type { ChatDirection, ChatThread } from '@/db/schema'
 import { chatMessages, chatThreads, user } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import type { ChatBroadcastMessage, ChatIdentity, ChatNotifyPayload } from '@/lib/ws-protocol'
+import { getLiveUser } from '@/queries/users'
 
 /** httpOnly-кука идентичности гостя чата (прецедент cart_id, Q2) */
 export const CHAT_COOKIE = 'chat_token'
@@ -269,10 +270,7 @@ export async function checkThreadAccess(
 				? { ok: true, thread }
 				: { ok: false, code: 'forbidden' }
 		case 'operator': {
-			const [operator] = await db
-				.select({ role: user.role, bannedAt: user.bannedAt, deletedAt: user.deletedAt })
-				.from(user)
-				.where(eq(user.id, identity.userId))
+			const operator = await getLiveUser(identity.userId)
 			const roleOk = operator
 				? (OPERATOR_ROLES as readonly string[]).includes(operator.role)
 				: false
