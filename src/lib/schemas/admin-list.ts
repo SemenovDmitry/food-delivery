@@ -1,15 +1,10 @@
 import { z } from 'zod'
+import { ORDER_STATUSES } from '@/db/schema'
 
-/**
- * Общие параметры списков админки (этап 5, Q19): ?page= + ?perPage=.
- * searchParams приходят строками — coerce; мусор и отсутствие — catch на
- * дефолт (страница не должна падать от кривой ссылки). perPage — только
- * 10/25/50 (селектор, Q27); фильтры конкретного списка добавляются отдельно.
- */
 export const PER_PAGE_OPTIONS = [10, 25, 50] as const
 export type PerPage = (typeof PER_PAGE_OPTIONS)[number]
 
-export const adminListParamsSchema = z.object({
+export const listParamsSchema = z.object({
 	page: z.coerce.number().int().min(1).catch(1),
 	perPage: z.coerce
 		.number()
@@ -17,18 +12,23 @@ export const adminListParamsSchema = z.object({
 		.catch(25),
 })
 
-export type AdminListParams = z.infer<typeof adminListParamsSchema>
+export type ListParams = z.infer<typeof listParamsSchema>
 
-/** querystring для чипов/пейджера: сохраняет фильтр и perPage, сбрасывает страницу */
-export function adminListHref(
-	base: string,
-	params: { status?: string; q?: string; category?: string; page: number; perPage: number },
-): string {
-	const qs = new URLSearchParams()
-	if (params.status) qs.set('status', params.status)
-	if (params.q) qs.set('q', params.q)
-	if (params.category) qs.set('category', params.category)
-	qs.set('page', String(params.page))
-	qs.set('perPage', String(params.perPage))
-	return `${base}?${qs.toString()}`
-}
+const first = (value: unknown) => (Array.isArray(value) ? value[0] : value)
+
+export const ordersListParamsSchema = listParamsSchema.extend({
+	status: z.preprocess(
+		first,
+		z.enum(['all', 'active', 'terminal', ...ORDER_STATUSES]).catch('all'),
+	),
+})
+
+/** /users: свободный поиск; отсутствие/мусор → '' */
+export const usersListParamsSchema = listParamsSchema.extend({
+	q: z.preprocess(first, z.string().catch('')),
+})
+
+/** /products: id категории > 0; отсутствие/мусор/0 → null (весь список) */
+export const productsListParamsSchema = listParamsSchema.extend({
+	category: z.preprocess(first, z.coerce.number().int().positive().nullable().catch(null)),
+})

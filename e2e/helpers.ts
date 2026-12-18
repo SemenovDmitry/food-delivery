@@ -5,7 +5,7 @@ import { type Cookie, expect, type Page } from '@playwright/test'
  * send-otp + verify — вход, §5.15), рандомные телефоны регистраций (Q4 —
  * изоляция уникальными данными на ран), константы демо-аккаунтов (§4 AGENTS).
  */
-const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000'
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3100'
 
 export const DEMO = {
 	admin: '+7 999 000-00-01',

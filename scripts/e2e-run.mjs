@@ -22,7 +22,7 @@ const DEV_DEFAULTS = {
 	S3_KEY: 'minioadmin',
 	S3_SECRET: 'minioadmin',
 	S3_BUCKET: 'food-delivery',
-	BETTER_AUTH_URL: 'http://localhost:3000',
+	BETTER_AUTH_URL: 'http://localhost:3100',
 	SMTP_HOST: 'localhost',
 	SMTP_PORT: '1025',
 	PAYMENT_PROVIDER: 'mock',
@@ -52,7 +52,7 @@ function loadDotEnv() {
 	process.env.E2E_DATABASE_URL = E2E_DATABASE_URL
 	process.env.DATABASE_URL = E2E_DATABASE_URL
 	process.env.DEMO_AUTO_STATUS = 'false'
-	process.env.NEXT_PUBLIC_WS_URL = 'ws://localhost:3001'
+	process.env.NEXT_PUBLIC_WS_URL = 'ws://localhost:3101'
 }
 
 async function checkInfra() {

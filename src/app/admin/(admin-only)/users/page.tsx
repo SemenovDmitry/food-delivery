@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { PerPageSelect } from '@/components/admin/per-page-select'
+import { ListFooter } from '@/components/admin/list-footer'
 import { UsersTable } from '@/components/admin/users-table'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { adminListHref, adminListParamsSchema } from '@/lib/schemas/admin-list'
+import { usersListParamsSchema } from '@/lib/schemas/admin-list'
 import { requireAdminOnly } from '@/lib/session'
 import { getUsersList } from '@/queries/users'
 
@@ -25,17 +25,16 @@ async function UsersContent({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-	// uncached-список + searchParams: своя Suspense-граница в сегменте страницы —
-	// layout-граница не прикрывает soft-nav с ?q=/?page= (§5.33, прецедент /admin/chats)
-	await requireAdminOnly() // users — admin-only (manager → /admin/orders)
+	await requireAdminOnly()
 
 	const sp = await searchParams
-	const params = adminListParamsSchema.parse({ page: sp.page, perPage: sp.perPage })
-	const q = typeof sp.q === 'string' ? sp.q : ''
+	const params = usersListParamsSchema.parse(sp)
 
-	const { rows, total } = await getUsersList({ q, page: params.page, perPage: params.perPage })
-	const totalPages = Math.max(1, Math.ceil(total / params.perPage))
-	const page = Math.min(params.page, totalPages)
+	const { rows, total } = await getUsersList({
+		q: params.q,
+		page: params.page,
+		perPage: params.perPage,
+	})
 	const { userId } = await requireAdminOnly()
 
 	return (
@@ -52,7 +51,7 @@ async function UsersContent({
 				<Input
 					type='search'
 					name='q'
-					defaultValue={q}
+					defaultValue={params.q}
 					placeholder='email, телефон или имя'
 					aria-label='Поиск пользователя'
 				/>
@@ -63,46 +62,7 @@ async function UsersContent({
 
 			<UsersTable rows={rows} currentUserId={userId} />
 
-			<div className='flex flex-wrap items-center gap-2 text-sm'>
-				<PerPageSelect base={BASE} q={q || undefined} perPage={params.perPage} />
-				<nav aria-label='Страницы списка' className='ml-auto flex items-center gap-2'>
-					{page > 1 ? (
-						<a
-							className='rounded-md px-2 py-1 hover:bg-muted'
-							href={adminListHref(BASE, {
-								q: q || undefined,
-								page: page - 1,
-								perPage: params.perPage,
-							})}
-						>
-							← Назад
-						</a>
-					) : (
-						<span aria-disabled className='rounded-md px-2 py-1 text-muted-foreground/50'>
-							← Назад
-						</span>
-					)}
-					<span className='text-muted-foreground'>
-						Всего {total} · страница {page} из {totalPages}
-					</span>
-					{page < totalPages ? (
-						<a
-							className='rounded-md px-2 py-1 hover:bg-muted'
-							href={adminListHref(BASE, {
-								q: q || undefined,
-								page: page + 1,
-								perPage: params.perPage,
-							})}
-						>
-							Вперёд →
-						</a>
-					) : (
-						<span aria-disabled className='rounded-md px-2 py-1 text-muted-foreground/50'>
-							Вперёд →
-						</span>
-					)}
-				</nav>
-			</div>
+			<ListFooter page={params.page} total={total} perPage={params.perPage} />
 		</div>
 	)
 }

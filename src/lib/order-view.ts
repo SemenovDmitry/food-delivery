@@ -121,13 +121,11 @@ export function adminStatusOptions(order: {
 	}
 }
 
-/** Бейдж оплаты в списке админки (read-only: переворот делает webhook, Q10) */
 export function adminPaymentBadge(paymentStatus: string): {
 	label: string
 	tone: 'success' | 'muted'
 } {
 	if (paymentStatus === 'refunded') return { label: 'Возврат выполнен', tone: 'success' }
-	// refunding — «Возврат выполняется» (этап 18: было ветки нет → лживое «Ожидает»)
 	if (paymentStatus === 'refunding') return { label: 'Возврат выполняется', tone: 'success' }
 	if (paymentStatus === 'paid') return { label: 'Оплачен', tone: 'success' }
 	return { label: 'Ожидает', tone: 'muted' }

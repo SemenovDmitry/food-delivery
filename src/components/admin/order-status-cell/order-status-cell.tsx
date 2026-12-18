@@ -16,14 +16,6 @@ import { STATUS_LABELS } from '@/lib/format'
 import { isOrderStatus } from '@/lib/order-timeline'
 import { adminStatusOptions } from '@/lib/order-view'
 
-/**
- * Inline-смена статуса в /admin/orders (этап 5, Q10): select показывает только
- * легальные следующие статусы — adminStatusOptions (этап 18: карта nextStatuses
- * + гвард кухни kitchenGated — ОДИН предикат с сервером, не зеркало в JSX),
- * оптимистика через useOptimistic (паттерн cart-interactive). Терминальный
- * заказ — select задизейблен. Ошибка сервера → toast + откат оптимистики
- * (useOptimistic откатывается сам при конце transition).
- */
 export function OrderStatusCell({
 	orderId,
 	status,
@@ -33,7 +25,6 @@ export function OrderStatusCell({
 }: {
 	orderId: string
 	status: OrderStatus
-	/** text-колонка: строка, fulfillmentOf внутри adminStatusOptions (этап 18) */
 	fulfillment: string
 	paymentMethod: string
 	paymentStatus: string
@@ -74,7 +65,6 @@ export function OrderStatusCell({
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent>
-					{/* текущий — первый пункт (value совпадает с ним) */}
 					{isOrderStatus(current) && (
 						<SelectItem value={current}>{STATUS_LABELS[current]}</SelectItem>
 					)}
@@ -85,9 +75,7 @@ export function OrderStatusCell({
 					))}
 				</SelectContent>
 			</Select>
-			{/* гвард сервера страхует UI независимо (Q18); подпись — текстом (§7) */}
 			{gated && <span className='text-xs text-muted-foreground'>Ожидает оплаты</span>}
-			{/* смена статуса объявляется текстом, не только цветом бейджа (§7) */}
 			<span aria-live='polite' className='sr-only'>
 				Статус: {isOrderStatus(current) ? STATUS_LABELS[current] : current}
 			</span>

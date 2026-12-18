@@ -4,7 +4,7 @@ import { defineConfig, type PlaywrightTestConfig } from '@playwright/test'
  * e2e-конфиг (этап 12, тикет 02). Серверы поднимает webServer-массив:
  * app (`next start`, прод-режим — lib/env.ts strict требует полный env;
  * значения — process.env оркестратора e2e-run.mjs: локальный .env или
- * dev-дефолты в CI) + gateway (:3001, тот же INTERNAL_API_SECRET).
+ * dev-дефолты в CI) + gateway (:3101, тот же INTERNAL_API_SECRET; app — :3100, чтобы e2e не конфликтовал с dev :3000).
  * chromium-only, workers: 1 — детерминированность на общей e2e-БД (Q10/Q17).
  */
 const E2E_DATABASE_URL =
@@ -24,12 +24,16 @@ const envOf = (overrides: Record<string, string>): Record<string, string> => ({
 const appEnv = envOf({
 	DATABASE_URL: E2E_DATABASE_URL,
 	DEMO_AUTO_STATUS: 'false',
+	PORT: '3100',
 })
 
 const gatewayEnv = envOf({
 	DATABASE_URL: E2E_DATABASE_URL,
 	INTERNAL_API_SECRET: process.env.INTERNAL_API_SECRET ?? 'e2e-internal-secret',
-	WS_ALLOWED_ORIGINS: 'http://localhost:3000',
+	WS_ALLOWED_ORIGINS: 'http://localhost:3100',
+	// app на :3100 — дефолт шлюза :3000 указывал бы на чужой (dev) сервер
+	NEXT_INTERNAL_URL: 'http://localhost:3100',
+	PORT: '3101',
 	LOG_LEVEL: 'info',
 })
 
@@ -43,7 +47,7 @@ export default defineConfig({
 	expect: { timeout: 10_000 },
 	reporter: [['list'], ['html', { open: 'never' }]],
 	use: {
-		baseURL: 'http://localhost:3000',
+		baseURL: 'http://localhost:3100',
 		trace: 'retain-on-failure',
 	},
 	projects: [
@@ -55,14 +59,14 @@ export default defineConfig({
 	webServer: [
 		{
 			command: 'pnpm exec next start',
-			port: 3000,
+			port: 3100,
 			reuseExistingServer: !process.env.CI,
 			env: appEnv,
 			timeout: 60_000,
 		},
 		{
 			command: 'pnpm exec tsx ws-gateway/src/index.ts',
-			port: 3001,
+			port: 3101,
 			reuseExistingServer: !process.env.CI,
 			env: gatewayEnv,
 			timeout: 30_000,

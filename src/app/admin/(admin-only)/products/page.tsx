@@ -1,8 +1,9 @@
-import { cn } from 'cn'
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
-import { PerPageSelect } from '@/components/admin/per-page-select'
+import { ChipButton } from '@/components/admin/chip-button'
+import { ListFooter } from '@/components/admin/list-footer'
 import { ProductsReorder } from '@/components/admin/products-reorder'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,8 @@ import {
 	TableRow,
 } from '@/components/ui/table'
 import { formatPrice } from '@/lib/format'
-import { adminListHref, adminListParamsSchema } from '@/lib/schemas/admin-list'
+import { type PerPage, productsListParamsSchema } from '@/lib/schemas/admin-list'
+import { toQueryString } from '@/lib/url'
 import { getCategoriesWithCounts } from '@/queries/categories'
 import { getAdminProducts, getCategoryProducts } from '@/queries/products'
 
@@ -44,11 +46,23 @@ async function ProductsContent({
 	// uncached-списки + searchParams: своя Suspense-граница в сегменте страницы —
 	// layout-граница не прикрывает soft-nav с ?category=/?page= (§5.33, прецедент /admin/chats)
 	const sp = await searchParams
-	const params = adminListParamsSchema.parse({ page: sp.page, perPage: sp.perPage })
-	const rawCategory = typeof sp.category === 'string' ? Number(sp.category) : NaN
-	const categoryId = Number.isInteger(rawCategory) && rawCategory > 0 ? rawCategory : null
+	const params = productsListParamsSchema.parse(sp)
 	const allCategories = await getCategoriesWithCounts()
-	const activeCategory = categoryId ? allCategories.find((c) => c.id === categoryId) : null
+	const activeCategory = params.category
+		? allCategories.find((c) => c.id === params.category)
+		: null
+
+	// Паттерн А: сеттеры-actions, замкнутые на параметры ЭТОГО рендера; аргумент
+	// категории привязывается .bind(null, id) — server action остаётся
+	// сериализуемым пропсом для клиентского ChipButton.
+	const showAll = async () => {
+		'use server'
+		redirect(toQueryString(BASE, { page: 1, perPage: params.perPage }))
+	}
+	const setCategory = async (categoryId: number) => {
+		'use server'
+		redirect(`${BASE}?category=${categoryId}`)
+	}
 
 	return (
 		<div className='space-y-4'>
@@ -60,25 +74,21 @@ async function ProductsContent({
 			</div>
 
 			<div className='flex flex-wrap items-center gap-2'>
-				<Chip
-					label='Все категории'
-					href={adminListHref(BASE, { page: 1, perPage: params.perPage })}
-					active={categoryId === null}
-				/>
+				<ChipButton active={params.category === null} onClick={showAll}>
+					Все категории
+				</ChipButton>
 				{allCategories.map((category) => (
-					<Chip
+					<ChipButton
 						key={category.id}
-						label={category.name}
-						href={`${BASE}?category=${category.id}`}
-						active={categoryId === category.id}
-					/>
+						active={params.category === category.id}
+						onClick={setCategory.bind(null, category.id)}
+					>
+						{category.name}
+					</ChipButton>
 				))}
-				{categoryId === null && <PerPageSelect base={BASE} perPage={params.perPage} />}
 			</div>
 
 			{activeCategory ? (
-				// режим порядка: DnD по всей категории, пагинации нет
-				// key = сброс локального стейта списка при смене категории (confirmed — снимок items)
 				<ProductsReorder
 					key={activeCategory.id}
 					categoryId={activeCategory.id}
@@ -92,10 +102,8 @@ async function ProductsContent({
 	)
 }
 
-async function ProductsTable({ page, perPage }: { page: number; perPage: number }) {
+async function ProductsTable({ page, perPage }: { page: number; perPage: PerPage }) {
 	const { rows, total } = await getAdminProducts({ categoryId: null, page, perPage })
-	const totalPages = Math.max(1, Math.ceil(total / perPage))
-	const current = Math.min(page, totalPages)
 
 	if (rows.length === 0) {
 		return (
@@ -158,52 +166,7 @@ async function ProductsTable({ page, perPage }: { page: number; perPage: number 
 					</TableBody>
 				</Table>
 			</div>
-			<nav aria-label='Страницы списка' className='flex flex-wrap items-center gap-2 text-sm'>
-				{current > 1 ? (
-					<Link
-						className='rounded-md px-2 py-1 hover:bg-muted'
-						href={adminListHref(BASE, { page: current - 1, perPage })}
-					>
-						← Назад
-					</Link>
-				) : (
-					<span aria-disabled className='rounded-md px-2 py-1 text-muted-foreground/50'>
-						← Назад
-					</span>
-				)}
-				<span className='text-muted-foreground'>
-					Всего {total} · страница {current} из {totalPages}
-				</span>
-				{current < totalPages ? (
-					<Link
-						className='rounded-md px-2 py-1 hover:bg-muted'
-						href={adminListHref(BASE, { page: current + 1, perPage })}
-					>
-						Вперёд →
-					</Link>
-				) : (
-					<span aria-disabled className='rounded-md px-2 py-1 text-muted-foreground/50'>
-						Вперёд →
-					</span>
-				)}
-			</nav>
+			<ListFooter page={page} total={total} perPage={perPage} />
 		</>
-	)
-}
-
-function Chip({ label, href, active }: { label: string; href: string; active: boolean }) {
-	return (
-		<Link
-			href={href}
-			aria-current={active ? 'true' : undefined}
-			className={cn(
-				'rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-				active
-					? 'border-primary bg-primary text-primary-foreground'
-					: 'text-muted-foreground hover:bg-muted hover:text-foreground',
-			)}
-		>
-			{label}
-		</Link>
 	)
 }
