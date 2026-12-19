@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label'
 type TextFieldProps = InputProps & {
 	label: string
 	id: string
-	registration: UseFormRegisterReturn
+	// опционален: без формы поле управляется нативными value/onChange/defaultValue
+	registration?: UseFormRegisterReturn
 	helperText?: string
 	// структурный минимум, не FieldError: у coerce-полей (z.input = unknown) RHF
 	// даёт Merge<FieldError, FieldErrorsImpl<…>>, не присваиваемый листовому типу
@@ -28,7 +29,7 @@ export function TextField({
 				id={id}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={error ? `${id}-message` : undefined}
-				{...registration}
+				{...(registration ?? {})}
 				{...inputProps}
 			/>
 			<HelperMessage
