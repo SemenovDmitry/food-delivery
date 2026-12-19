@@ -96,10 +96,6 @@ export function ProductForm({
 
 	const productType = watch('type')
 
-	const componentsError =
-		errors.components?.root?.message ??
-		(errors.components as { message?: string } | undefined)?.message
-
 	async function onSubmit(values: ProductFormValues) {
 		if (!isEdit) {
 			// create: товар нужен раньше фото — id отдаёт createProduct, картинку льём следом
@@ -269,11 +265,7 @@ export function ProductForm({
 						/>
 
 						{productType === 'set' && (
-							<SetComponentsField
-								control={control}
-								productOptions={productOptions}
-								error={componentsError}
-							/>
+							<SetComponentsField control={control} productOptions={productOptions} />
 						)}
 
 						<div className='flex items-center justify-between gap-2'>

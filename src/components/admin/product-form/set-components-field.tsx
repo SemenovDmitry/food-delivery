@@ -1,7 +1,7 @@
 'use client'
 
 import type { Control } from 'react-hook-form'
-import { Controller, useFieldArray, useWatch } from 'react-hook-form'
+import { Controller, useFieldArray, useFormState, useWatch } from 'react-hook-form'
 import { Counter } from '@/components/shop/counter'
 import { Button } from '@/components/ui/button'
 import { FieldMessage } from '@/components/ui/field-message'
@@ -18,12 +18,15 @@ import type { FormProductOption } from './product-form'
 type SetComponentsFieldProps = {
 	control: Control<ProductFormInput>
 	productOptions: FormProductOption[]
-	error?: string
 }
 
-export function SetComponentsField({ control, productOptions, error }: SetComponentsFieldProps) {
+export function SetComponentsField({ control, productOptions }: SetComponentsFieldProps) {
 	const { fields, append, remove, update } = useFieldArray({ control, name: 'components' })
 	const watchedComponents = useWatch({ control, name: 'components' })
+	const { errors } = useFormState({ control, name: 'components' })
+	const componentsError =
+		errors.components?.root?.message ??
+		(errors.components as { message?: string } | undefined)?.message
 
 	return (
 		<fieldset className='space-y-2 rounded-lg border p-4'>
@@ -99,7 +102,7 @@ export function SetComponentsField({ control, productOptions, error }: SetCompon
 			>
 				Добавить позицию
 			</Button>
-			<FieldMessage error={Boolean(error)} text={error ?? undefined} />
+			<FieldMessage error={componentsError != null} text={componentsError ?? undefined} />
 		</fieldset>
 	)
 }
