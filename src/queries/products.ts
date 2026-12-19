@@ -61,7 +61,6 @@ export type AdminSetComponent = {
 	qty: number
 }
 
-/** Товар + состав для формы редактирования; null = не найден */
 export async function getAdminProduct(id: string): Promise<{
 	product: typeof products.$inferSelect
 	components: AdminSetComponent[]
@@ -87,7 +86,6 @@ export async function getAdminProduct(id: string): Promise<{
 	return { product, components }
 }
 
-/** Все товары категории в порядке витрины — режим DnD-сортировки (Q26) */
 export async function getCategoryProducts(categoryId: number) {
 	return await db
 		.select({
@@ -103,7 +101,6 @@ export async function getCategoryProducts(categoryId: number) {
 		.orderBy(asc(products.position), asc(products.id))
 }
 
-/** Опции select'ов админ-форм: {id, name, type} — кандидаты состава сета */
 export async function getProductOptions() {
 	return await db
 		.select({ id: products.id, name: products.name, type: products.type })

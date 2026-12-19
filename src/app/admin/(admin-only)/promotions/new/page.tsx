@@ -7,8 +7,6 @@ import { getCategoryOptions } from '@/queries/categories'
 export const metadata: Metadata = { title: 'Новая акция' }
 
 export default function AdminPromotionNewPage() {
-	// своя Suspense-граница в сегменте страницы: Suspense из layout не считается
-	// при валидации instant-навигации Next (§5.33)
 	return (
 		<Suspense fallback={null}>
 			<PromotionNewContent />
@@ -17,7 +15,6 @@ export default function AdminPromotionNewPage() {
 }
 
 async function PromotionNewContent() {
-	// §5.3: uncached-запрос — только после гейта (не исполнять на пререндере)
 	await connection()
 	const categoryOptions = await getCategoryOptions()
 
