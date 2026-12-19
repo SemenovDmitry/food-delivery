@@ -1,7 +1,6 @@
 'use client'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 import type { DefaultValues } from 'react-hook-form'
@@ -18,6 +17,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@/components/ui/dialog'
+import { PhotoField } from '@/components/ui/photo-field'
 import {
 	Select,
 	SelectContent,
@@ -81,7 +81,6 @@ export function ProductForm({
 	const isEdit = product != null
 
 	const [currentSrc, setCurrentSrc] = useState<string | null>(imageSrc)
-	const [isUploading, startUploading] = useTransition()
 	const [deleteOpen, setDeleteOpen] = useState(false)
 	const [isDeleting, startDeleting] = useTransition()
 
@@ -221,75 +220,32 @@ export function ProductForm({
 							error={errors.description}
 						/>
 
-						{isEdit && (
-							<fieldset className='space-y-3 rounded-lg border p-4'>
-								<legend className='px-1 text-sm font-medium'>Фото</legend>
-								{currentSrc ? (
-									<Image
-										src={currentSrc}
-										alt='Фото товара'
-										width={240}
-										height={120}
-										className='h-28 w-60 rounded-md object-cover'
-									/>
-								) : (
-									<p className='text-sm text-muted-foreground'>
-										Фото нет — витрина показывает emoji-фолбэк. Загрузите JPEG/PNG/WebP до 5 МБ
-										(width → 800px, webp).
-									</p>
-								)}
-								<div className='flex flex-wrap items-center gap-3'>
-									{/* скрытый input + стилизованная кнопка: onChange сразу льёт в MinIO */}
-									<label className='inline-flex cursor-pointer items-center rounded-md border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary'>
-										Выбрать файл…
-										<input
-											type='file'
-											accept='image/jpeg,image/png,image/webp'
-											className='sr-only'
-											disabled={isUploading}
-											onChange={(event) => {
-												const file = event.target.files?.[0]
-												event.target.value = '' // повторный выбор того же файла тоже сработает
-												if (!file || !product) return
-												const formData = new FormData()
-												formData.set('file', file)
-												startUploading(async () => {
-													const result = await uploadProductImage(product.id, formData)
-													if (result.data === null) {
-														toast.error(result.error)
-														return
-													}
-													setCurrentSrc(result.data.src)
-													toast.success('Фото загружено')
-												})
-											}}
-										/>
-									</label>
-									{currentSrc && (
-										<Button
-											type='button'
-											variant='outline'
-											size='sm'
-											disabled={isUploading}
-											onClick={() =>
-												product &&
-												startUploading(async () => {
-													const result = await removeProductImage(product.id)
-													if (result.data === null) {
-														toast.error(result.error)
-														return
-													}
-													setCurrentSrc(null)
-													toast.success('Фото убрано')
-												})
-											}
-										>
-											Убрать фото
-										</Button>
-									)}
-									{isUploading && <span className='text-sm text-muted-foreground'>Загрузка…</span>}
-								</div>
-							</fieldset>
+						{product && (
+							<PhotoField
+								src={currentSrc}
+								onSrcChange={setCurrentSrc}
+								hint='Фото нет — витрина показывает emoji-фолбэк. Загрузите JPEG/PNG/WebP до 5 МБ (width → 800px, webp).'
+								upload={async (file) => {
+									const formData = new FormData()
+									formData.set('file', file)
+									const result = await uploadProductImage(product.id, formData)
+									if (result.data === null) {
+										toast.error(result.error)
+										return null
+									}
+									toast.success('Фото загружено')
+									return result.data.src
+								}}
+								remove={async () => {
+									const result = await removeProductImage(product.id)
+									if (result.data === null) {
+										toast.error(result.error)
+										return false
+									}
+									toast.success('Фото убрано')
+									return true
+								}}
+							/>
 						)}
 
 						{productType === 'set' && (
