@@ -26,8 +26,8 @@ export async function getCategoriesWithCounts(): Promise<AdminCategoryRow[]> {
 		.orderBy(asc(categories.position), asc(categories.id))
 }
 
-/** Простые списки для select'ов форм (этап 5) */
-export async function getCategoriesSimple() {
+/** Опции select'ов админ-форм: {id, name} в порядке витрины */
+export async function getCategoryOptions() {
 	return await db
 		.select({ id: categories.id, name: categories.name })
 		.from(categories)

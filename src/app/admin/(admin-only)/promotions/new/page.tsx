@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { PromotionForm } from '@/components/admin/promotion-form'
-import { getCategoriesSimple } from '@/queries/categories'
+import { getCategoryOptions } from '@/queries/categories'
 
 export const metadata: Metadata = { title: 'Новая акция' }
 
@@ -19,12 +19,12 @@ export default function AdminPromotionNewPage() {
 async function PromotionNewContent() {
 	// §5.3: uncached-запрос — только после гейта (не исполнять на пререндере)
 	await connection()
-	const categories = await getCategoriesSimple()
+	const categoryOptions = await getCategoryOptions()
 
 	return (
 		<div className='space-y-4'>
 			<h2 className='text-xl font-semibold'>Новая акция</h2>
-			<PromotionForm categories={categories} />
+			<PromotionForm categories={categoryOptions} />
 		</div>
 	)
 }

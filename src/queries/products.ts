@@ -102,8 +102,8 @@ export async function getCategoryProducts(categoryId: number) {
 		.orderBy(asc(products.position), asc(products.id))
 }
 
-/** Простые списки для select'ов формы (категории, кандидаты состава) */
-export async function getProductsSimple() {
+/** Опции select'ов админ-форм: {id, name, type} — кандидаты состава сета */
+export async function getProductOptions() {
 	return await db
 		.select({ id: products.id, name: products.name, type: products.type })
 		.from(products)

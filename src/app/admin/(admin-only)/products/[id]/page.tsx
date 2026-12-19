@@ -5,16 +5,11 @@ import { ProductForm } from '@/components/admin/product-form'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isUuid } from '@/lib/id'
 import { imageUrlFor } from '@/lib/s3'
-import { getCategoriesSimple } from '@/queries/categories'
-import { getAdminProduct, getProductsSimple } from '@/queries/products'
+import { getCategoryOptions } from '@/queries/categories'
+import { getAdminProduct, getProductOptions } from '@/queries/products'
 
 export const metadata: Metadata = { title: 'Товар' }
 
-/**
- * Редактирование товара (этап 5). params/сессия — динамические данные:
- * читаются в скоупе под <Suspense> (паттерн квитанции этапа 4, §5.3),
- * иначе prerender-гейт валит build («blocking route»).
- */
 export default function AdminProductEditPage({ params }: PageProps<'/admin/products/[id]'>) {
 	return (
 		<div className='space-y-4'>
@@ -27,14 +22,14 @@ export default function AdminProductEditPage({ params }: PageProps<'/admin/produ
 
 async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params
-	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(id)) notFound()
 
-	const [data, categories, productOptions] = await Promise.all([
+	const [data, categoryOptions, productOptions] = await Promise.all([
 		getAdminProduct(id),
-		getCategoriesSimple(),
-		getProductsSimple(),
+		getCategoryOptions(),
+		getProductOptions(),
 	])
+
 	if (!data) notFound()
 
 	const { product, components } = data
@@ -43,7 +38,7 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 		<>
 			<h2 className='text-xl font-semibold'>Товар: {product.name}</h2>
 			<ProductForm
-				categories={categories}
+				categories={categoryOptions}
 				imageSrc={imageUrlFor(product.imageUrl)}
 				productOptions={productOptions.filter((option) => option.id !== product.id)}
 				product={{
