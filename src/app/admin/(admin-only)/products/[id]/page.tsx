@@ -43,7 +43,6 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 				productOptions={productOptions.filter((option) => option.id !== product.id)}
 				product={{
 					...product,
-					type: product.type === 'set' ? 'set' : 'single',
 					components: components.map((component) => ({
 						productId: component.productId,
 						qty: component.qty,

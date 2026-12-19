@@ -1,6 +1,10 @@
 /** Общий кап количества товара в корзине/заказе */
 export const MAX_QTY = 99
 
+/** Тип товара: union-источник для drizzle-колонки products.type, zod-схем и UI */
+export const PRODUCT_TYPES = ['single', 'set'] as const
+export type ProductType = (typeof PRODUCT_TYPES)[number]
+
 /**
  * Доставка (этап 1, гриллинг 2026-11-15): копейки ниже порога и порог
  * бесплатной доставки от суммы товаров ДО скидки. Живые значения — из

@@ -10,6 +10,7 @@ import {
 	unique,
 	uuid,
 } from 'drizzle-orm/pg-core'
+import { PRODUCT_TYPES } from '../lib/constants'
 
 export const ORDER_STATUSES = [
 	'created',
@@ -125,8 +126,8 @@ export const products = pgTable('products', {
 	description: text('description'),
 	/** копейки (int) — см. GLOSSARY «Копейка» */
 	price: integer('price').notNull(),
-	/** single | set */
-	type: text('type').notNull().default('single'),
+	/** single | set — union из PRODUCT_TYPES: TS-тип колонки, хранилище остаётся текстом */
+	type: text('type', { enum: PRODUCT_TYPES }).notNull().default('single'),
 	emoji: text('emoji').notNull().default('🍽️'), // фолбэк, пока нет фото
 	imageUrl: text('image_url'), // MinIO, этап 5 — хранится КЛЮЧ объекта, URL строит imageUrlFor() из env (Q7)
 	/** Скрытие из каталога без удаления (этап 5, Q16): корзину не трогает */

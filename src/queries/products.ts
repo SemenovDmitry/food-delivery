@@ -1,13 +1,14 @@
 import { asc, count, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { categories, products, setItems } from '@/db/schema'
+import type { ProductType } from '@/lib/constants'
 
 export type AdminProductRow = {
 	id: string
 	name: string
 	emoji: string
 	price: number
-	type: string
+	type: ProductType
 	isActive: boolean
 	position: number
 	categoryId: number

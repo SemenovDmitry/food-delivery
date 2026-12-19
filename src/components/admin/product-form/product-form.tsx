@@ -23,6 +23,7 @@ import { TextAreaField } from '@/components/ui/text-area-field'
 import { TextField } from '@/components/ui/text-field'
 import { removeProductImage, uploadProductImage } from '@/lib/actions/images'
 import { createProduct, deleteProduct, updateProduct } from '@/lib/actions/products'
+import type { ProductType } from '@/lib/constants'
 import {
 	type ProductFormInput,
 	type ProductFormValues,
@@ -38,7 +39,7 @@ export type FormProduct = {
 	name: string
 	description: string | null
 	price: number // копейки
-	type: 'single' | 'set'
+	type: ProductType
 	emoji: string
 	categoryId: number
 	isActive: boolean
