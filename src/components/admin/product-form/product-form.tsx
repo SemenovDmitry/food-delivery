@@ -73,6 +73,7 @@ export function ProductForm({
 	const isEdit = product != null
 
 	const [currentSrc, setCurrentSrc] = useState<string | null>(imageSrc)
+	const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string } | null>(null)
 	const [deleteOpen, setDeleteOpen] = useState(false)
 	const [isDeleting, startDeleting] = useTransition()
 
@@ -100,12 +101,36 @@ export function ProductForm({
 		(errors.components as { message?: string } | undefined)?.message
 
 	async function onSubmit(values: ProductFormValues) {
-		const result = isEdit ? await updateProduct(product.id, values) : await createProduct(values)
+		if (!isEdit) {
+			// create: товар нужен раньше фото — id отдаёт createProduct, картинку льём следом
+			const created = await createProduct(values)
+			if (created.data === null) {
+				toast.error(created.error)
+				return
+			}
+			if (pendingImage) {
+				const formData = new FormData()
+				formData.set('file', pendingImage.file)
+				const uploaded = await uploadProductImage(created.data.id, formData)
+				URL.revokeObjectURL(pendingImage.previewUrl)
+				setPendingImage(null)
+				if (uploaded.data === null) {
+					toast.error(`Товар создан, но фото не загрузилось: ${uploaded.error}`)
+				} else {
+					toast.success('Фото загружено')
+				}
+			}
+			toast.success('Товар создан')
+			router.push('/admin/products')
+			return
+		}
+
+		const result = await updateProduct(product.id, values)
 		if (result.data === null) {
 			toast.error(result.error)
 			return
 		}
-		toast.success(isEdit ? 'Товар сохранён' : 'Товар создан')
+		toast.success('Товар сохранён')
 		router.push('/admin/products')
 	}
 
@@ -201,33 +226,47 @@ export function ProductForm({
 							error={errors.description}
 						/>
 
-						{product && (
-							<PhotoField
-								src={currentSrc}
-								onSrcChange={setCurrentSrc}
-								hint='Фото нет — витрина показывает emoji-фолбэк. Загрузите JPEG/PNG/WebP до 5 МБ (width → 800px, webp).'
-								upload={async (file) => {
-									const formData = new FormData()
-									formData.set('file', file)
-									const result = await uploadProductImage(product.id, formData)
-									if (result.data === null) {
-										toast.error(result.error)
-										return null
-									}
-									toast.success('Фото загружено')
-									return result.data.src
-								}}
-								remove={async () => {
-									const result = await removeProductImage(product.id)
-									if (result.data === null) {
-										toast.error(result.error)
-										return false
-									}
-									toast.success('Фото убрано')
+						<PhotoField
+							src={currentSrc}
+							onSrcChange={setCurrentSrc}
+							hint={
+								product
+									? 'Фото нет — витрина показывает emoji-фолбэк. Загрузите JPEG/PNG/WebP до 5 МБ (width → 800px, webp).'
+									: 'Выберите фото — оно загрузится сразу после создания товара (JPEG/PNG/WebP до 5 МБ).'
+							}
+							upload={async (file) => {
+								if (!product) {
+									// товар ещё не создан: держим файл, льём в MinIO после createProduct
+									if (pendingImage) URL.revokeObjectURL(pendingImage.previewUrl)
+									const previewUrl = URL.createObjectURL(file)
+									setPendingImage({ file, previewUrl })
+									return previewUrl
+								}
+								const formData = new FormData()
+								formData.set('file', file)
+								const result = await uploadProductImage(product.id, formData)
+								if (result.data === null) {
+									toast.error(result.error)
+									return null
+								}
+								toast.success('Фото загружено')
+								return result.data.src
+							}}
+							remove={async () => {
+								if (!product) {
+									if (pendingImage) URL.revokeObjectURL(pendingImage.previewUrl)
+									setPendingImage(null)
 									return true
-								}}
-							/>
-						)}
+								}
+								const result = await removeProductImage(product.id)
+								if (result.data === null) {
+									toast.error(result.error)
+									return false
+								}
+								toast.success('Фото убрано')
+								return true
+							}}
+						/>
 
 						{productType === 'set' && (
 							<SetComponentsField
