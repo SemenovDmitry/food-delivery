@@ -26,7 +26,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@/components/ui/select'
-import { SelectField } from '@/components/ui/select-field'
+import { FormSelectField } from '@/components/ui/select-form-field'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/text-field'
 import { Textarea } from '@/components/ui/textarea'
@@ -86,6 +86,11 @@ export function ProductForm({
 	const [deleteOpen, setDeleteOpen] = useState(false)
 	const [isDeleting, startDeleting] = useTransition()
 
+	const categoryOptions = categories.map((category) => ({
+		value: String(category.id),
+		label: category.name,
+	}))
+
 	const {
 		register,
 		handleSubmit,
@@ -98,8 +103,10 @@ export function ProductForm({
 		defaultValues: prepareInitialValues(product),
 	})
 	const { fields, append, remove, update } = useFieldArray({ control, name: 'components' })
+
 	const productType = watch('type')
 	const watchedComponents = watch('components')
+
 	const componentsError =
 		errors.components?.root?.message ??
 		(errors.components as { message?: string } | undefined)?.message
@@ -130,34 +137,21 @@ export function ProductForm({
 								registration={register('priceRubles')}
 								error={errors.priceRubles}
 							/>
-							<SelectField
+							<FormSelectField
 								label='Категория'
-								id='product-category'
 								placeholder='Выберите категорию'
-								options={categories.map((category) => ({
-									value: String(category.id),
-									label: category.name,
-								}))}
-								control={control}
 								name='categoryId'
-							/>
-							<Controller
 								control={control}
+								options={categoryOptions}
+							/>
+							<FormSelectField
+								label='Тип'
 								name='type'
-								render={({ field }) => (
-									<div className='flex flex-col gap-1.5'>
-										<Label htmlFor='product-type'>Тип</Label>
-										<Select value={field.value} onValueChange={field.onChange}>
-											<SelectTrigger id='product-type'>
-												<SelectValue />
-											</SelectTrigger>
-											<SelectContent>
-												<SelectItem value='single'>Одиночный товар</SelectItem>
-												<SelectItem value='set'>Сет</SelectItem>
-											</SelectContent>
-										</Select>
-									</div>
-								)}
+								control={control}
+								options={[
+									{ value: 'single', label: 'Одиночный товар' },
+									{ value: 'set', label: 'Сет' },
+								]}
 							/>
 							<TextField
 								label='Emoji-фолбэк'
