@@ -28,5 +28,5 @@ export const Admin: Story = {
 	decorators: [pathnameDecorator('/admin/orders')],
 }
 
-/** Manager: 2 ссылки (Заказы, Чаты) — adminOnly отфильтрованы */
+/** Manager: 2 ссылки (Заказы, Чаты) — ссылки с ролью 'admin' отфильтрованы */
 export const Manager: Story = { args: { role: 'manager' } }
