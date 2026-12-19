@@ -129,14 +129,7 @@ export function ProductForm({
 								control={control}
 								name='name'
 								render={({ field, fieldState }) => (
-									<TextField
-										label='Название'
-										value={field.value}
-										onChange={field.onChange}
-										onBlur={field.onBlur}
-										ref={field.ref}
-										error={fieldState.error}
-									/>
+									<TextField label='Название' {...field} error={fieldState.error} />
 								)}
 							/>
 							<Controller
@@ -192,10 +185,7 @@ export function ProductForm({
 									<TextField
 										label='Emoji-фолбэк'
 										className='w-24 text-lg'
-										value={field.value}
-										onChange={field.onChange}
-										onBlur={field.onBlur}
-										ref={field.ref}
+										{...field}
 										error={fieldState.error}
 									/>
 								)}
