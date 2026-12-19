@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import type { Promotion } from '@/db/schema'
 import type { CategoryOption } from '@/queries/categories'
-import { type FormPromotion, PromotionForm } from './promotion-form'
+import { PromotionForm } from './promotion-form'
 
 /**
  * Форма акции (этап 5, Q9): тип/размер скидки, скоуп, minTotal, окно дат,
@@ -42,6 +43,7 @@ export const EditHiddenFixed: Story = {
 			endsAt: new Date('2026-12-31T23:59:00Z'),
 			isActive: true,
 			isPublic: false,
-		} satisfies FormPromotion,
+			createdAt: new Date('2026-11-16T22:16:00Z'),
+		} satisfies Promotion,
 	},
 }

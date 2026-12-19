@@ -15,16 +15,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
+import { SelectField } from '@/components/ui/select-field'
+import { SwitchField } from '@/components/ui/switch-field'
+import { TextField } from '@/components/ui/text-field'
+import type { Promotion } from '@/db/schema'
 import { createPromotion, deletePromotion, updatePromotion } from '@/lib/actions/promotions'
 import { formatPrice } from '@/lib/format'
 import {
@@ -34,21 +28,6 @@ import {
 } from '@/lib/schemas/promotion'
 import type { CategoryOption } from '@/queries/categories'
 
-export type FormPromotion = {
-	id: string
-	name: string
-	code: string | null
-	discountType: 'percent' | 'fixed'
-	discountValue: number // percent: 1–99; fixed: копейки
-	categoryId: number | null
-	minTotal: number // копейки
-	startsAt: Date | string | null
-	endsAt: Date | string | null
-	isActive: boolean
-	isPublic: boolean
-}
-
-/** Date → значение для <input type='datetime-local'> (локальное время, Q9) */
 function toLocalInput(value: Date | string | null): string {
 	if (!value) return ''
 	const date = new Date(value)
@@ -56,18 +35,12 @@ function toLocalInput(value: Date | string | null): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/**
- * Форма акции (этап 5, Q9): условия из гриллинга этапа 1 — тип/размер скидки,
- * скоуп-категория (null = весь заказ), minTotal, окно дат, isActive, isPublic
- * (переключатель публичности — задел этапа 2). RHF+zod, transform'ы схемы
- * делают рубли→копейки и ''→null.
- */
 export function PromotionForm({
 	categories,
 	promotion,
 }: {
 	categories: CategoryOption[]
-	promotion?: FormPromotion | null
+	promotion?: Promotion | null
 }) {
 	const router = useRouter()
 	const isEdit = promotion != null
@@ -100,6 +73,14 @@ export function PromotionForm({
 	})
 	const discountType = watch('discountType')
 	const minTotal = Number(watch('minTotalRubles')) || 0
+
+	const scopeOptions = [
+		{ value: 'all', label: 'Весь заказ' },
+		...categories.map((category) => ({ value: String(category.id), label: category.name })),
+	]
+	const minTotalHint = `Условие сравнивается с полной суммой товаров (до скидки); 0 — без условия${
+		minTotal > 0 ? ` · сейчас: от ${formatPrice(Math.round(minTotal * 100))}` : ''
+	}`
 
 	function onSubmit(values: PromotionFormValues) {
 		if (!isEdit) {
@@ -146,153 +127,150 @@ export function PromotionForm({
 				<CardContent>
 					<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
 						<div className='grid gap-5 sm:grid-cols-2'>
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='promo-name'>Название</Label>
-								<Input
-									id='promo-name'
-									placeholder='−20% на всю шаурму'
-									aria-invalid={errors.name ? true : undefined}
-									{...register('name')}
-								/>
-								<FieldError message={errors.name?.message} />
-							</div>
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='promo-code'>Промокод (пусто — акция без кода)</Label>
-								<Input
-									id='promo-code'
-									placeholder='SHAWARMA20'
-									className='font-mono'
-									aria-invalid={errors.code ? true : undefined}
-									{...register('code')}
-								/>
-								<FieldError message={errors.code?.message} />
-							</div>
+							<Controller
+								control={control}
+								name='name'
+								render={({ field, fieldState }) => (
+									<TextField
+										label='Название'
+										placeholder='−20% на всю шаурму'
+										{...field}
+										error={fieldState.error}
+									/>
+								)}
+							/>
+							<Controller
+								control={control}
+								name='code'
+								render={({ field, fieldState }) => (
+									<TextField
+										label='Промокод (пусто — акция без кода)'
+										placeholder='SHAWARMA20'
+										className='font-mono'
+										{...field}
+										error={fieldState.error}
+									/>
+								)}
+							/>
 							<Controller
 								control={control}
 								name='discountType'
 								render={({ field }) => (
-									<div className='flex flex-col gap-1.5'>
-										<Label htmlFor='promo-discount-type'>Тип скидки</Label>
-										<Select value={field.value} onValueChange={field.onChange}>
-											<SelectTrigger id='promo-discount-type'>
-												<SelectValue />
-											</SelectTrigger>
-											<SelectContent>
-												<SelectItem value='percent'>Процент</SelectItem>
-												<SelectItem value='fixed'>Фиксированная сумма</SelectItem>
-											</SelectContent>
-										</Select>
-									</div>
+									<SelectField
+										label='Тип скидки'
+										value={field.value}
+										onValueChange={field.onChange}
+										options={[
+											{ value: 'percent', label: 'Процент' },
+											{ value: 'fixed', label: 'Фиксированная сумма' },
+										]}
+									/>
 								)}
 							/>
 							{discountType === 'percent' ? (
-								<div className='flex flex-col gap-1.5'>
-									<Label htmlFor='promo-discount-percent'>Процент скидки (1–99)</Label>
-									<Input
-										id='promo-discount-percent'
-										type='number'
-										min='1'
-										max='99'
-										aria-invalid={errors.discountPercent ? true : undefined}
-										{...register('discountPercent')}
-									/>
-									<FieldError message={errors.discountPercent?.message} />
-								</div>
+								<Controller
+									control={control}
+									name='discountPercent'
+									render={({ field, fieldState }) => (
+										<TextField
+											label='Процент скидки (1–99)'
+											type='number'
+											min='1'
+											max='99'
+											inputMode='decimal'
+											value={field.value == null ? '' : String(field.value)}
+											onChange={field.onChange}
+											onBlur={field.onBlur}
+											ref={field.ref}
+											error={fieldState.error}
+										/>
+									)}
+								/>
 							) : (
-								<div className='flex flex-col gap-1.5'>
-									<Label htmlFor='promo-discount-rubles'>Сумма скидки, ₽</Label>
-									<Input
-										id='promo-discount-rubles'
-										type='number'
-										step='0.01'
-										min='0.01'
-										aria-invalid={errors.discountRubles ? true : undefined}
-										{...register('discountRubles')}
-									/>
-									<FieldError message={errors.discountRubles?.message} />
-								</div>
+								<Controller
+									control={control}
+									name='discountRubles'
+									render={({ field, fieldState }) => (
+										<TextField
+											label='Сумма скидки, ₽'
+											type='number'
+											step='0.01'
+											min='0.01'
+											inputMode='decimal'
+											value={field.value == null ? '' : String(field.value)}
+											onChange={field.onChange}
+											onBlur={field.onBlur}
+											ref={field.ref}
+											error={fieldState.error}
+										/>
+									)}
+								/>
 							)}
 							<Controller
 								control={control}
 								name='categoryId'
 								render={({ field }) => (
-									<div className='flex flex-col gap-1.5'>
-										<Label htmlFor='promo-category'>Скоуп скидки</Label>
-										<Select
-											value={field.value ? String(field.value) : 'all'}
-											onValueChange={(v) => field.onChange(v === 'all' ? undefined : Number(v))}
-										>
-											<SelectTrigger id='promo-category'>
-												<SelectValue />
-											</SelectTrigger>
-											<SelectContent>
-												<SelectItem value='all'>Весь заказ</SelectItem>
-												{categories.map((category) => (
-													<SelectItem key={category.id} value={String(category.id)}>
-														{category.name}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</div>
+									<SelectField
+										label='Скоуп скидки'
+										options={scopeOptions}
+										value={field.value == null ? 'all' : String(field.value)}
+										onValueChange={(v) => field.onChange(v === 'all' ? undefined : Number(v))}
+									/>
 								)}
 							/>
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='promo-min-total'>Минимальная сумма корзины, ₽</Label>
-								<Input
-									id='promo-min-total'
-									type='number'
-									step='0.01'
-									min='0'
-									aria-invalid={errors.minTotalRubles ? true : undefined}
-									{...register('minTotalRubles')}
-								/>
-								<p className='text-xs text-muted-foreground'>
-									Условие сравнивается с полной суммой товаров (до скидки); 0 — без условия
-									{minTotal > 0 && ` · сейчас: от ${formatPrice(Math.round(minTotal * 100))}`}
-								</p>
-								<FieldError message={errors.minTotalRubles?.message} />
-							</div>
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='promo-starts'>Начало окна (пусто — без окна)</Label>
-								<Input id='promo-starts' type='datetime-local' {...register('startsAt')} />
-								<FieldError message={errors.startsAt?.message} />
-							</div>
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='promo-ends'>Конец окна</Label>
-								<Input id='promo-ends' type='datetime-local' {...register('endsAt')} />
-								<FieldError message={errors.endsAt?.message} />
-							</div>
+							<Controller
+								control={control}
+								name='minTotalRubles'
+								render={({ field, fieldState }) => (
+									<TextField
+										label='Минимальная сумма корзины, ₽'
+										type='number'
+										step='0.01'
+										min='0'
+										inputMode='decimal'
+										helperText={minTotalHint}
+										value={field.value == null ? '' : String(field.value)}
+										onChange={field.onChange}
+										onBlur={field.onBlur}
+										ref={field.ref}
+										error={fieldState.error}
+									/>
+								)}
+							/>
+							<TextField
+								label='Начало окна (пусто — без окна)'
+								type='datetime-local'
+								registration={register('startsAt')}
+								error={errors.startsAt}
+							/>
+							<TextField
+								label='Конец окна'
+								type='datetime-local'
+								registration={register('endsAt')}
+								error={errors.endsAt}
+							/>
 							<Controller
 								control={control}
 								name='isActive'
 								render={({ field }) => (
-									<div className='flex items-center gap-3 pt-6'>
-										<Switch
-											id='promo-active'
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-										<Label htmlFor='promo-active' className='text-sm font-normal'>
-											Активна
-										</Label>
-									</div>
+									<SwitchField
+										label='Активна'
+										className='pt-6'
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
 								)}
 							/>
 							<Controller
 								control={control}
 								name='isPublic'
 								render={({ field }) => (
-									<div className='flex items-center gap-3 pt-6'>
-										<Switch
-											id='promo-public'
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-										<Label htmlFor='promo-public' className='text-sm font-normal'>
-											Публичная (в лентах; иначе только ввод кода — GLOSSARY)
-										</Label>
-									</div>
+									<SwitchField
+										label='Публичная (в лентах; иначе только ввод кода — GLOSSARY)'
+										className='pt-6'
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
 								)}
 							/>
 						</div>
@@ -347,9 +325,4 @@ export function PromotionForm({
 			</Dialog>
 		</>
 	)
-}
-
-function FieldError({ message }: { message?: string }) {
-	if (!message) return null
-	return <p className='text-sm text-destructive'>{message}</p>
 }
