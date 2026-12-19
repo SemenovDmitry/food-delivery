@@ -13,7 +13,7 @@ import {
 	SelectValue,
 } from '@/components/ui/select'
 import type { ProductFormInput } from '@/lib/schemas/product'
-import type { FormProductOption } from './product-form'
+import type { FormProductOption } from './product-form-fields'
 
 type SetComponentsFieldProps = {
 	control: Control<ProductFormInput>

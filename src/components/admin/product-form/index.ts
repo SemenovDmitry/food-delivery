@@ -1,2 +1,3 @@
-export type { FormProduct, FormProductOption } from './product-form'
-export { ProductForm } from './product-form'
+export { CreateProductForm } from './create-product-form'
+export { EditProductForm } from './edit-product-form'
+export type { FormProduct, FormProductOption } from './product-form-fields'

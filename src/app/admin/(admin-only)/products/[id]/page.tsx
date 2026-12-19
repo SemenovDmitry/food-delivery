@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { ProductForm } from '@/components/admin/product-form'
+import { EditProductForm } from '@/components/admin/product-form'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isUuid } from '@/lib/id'
 import { imageUrlFor } from '@/lib/s3'
@@ -37,8 +37,7 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 	return (
 		<>
 			<h2 className='text-xl font-semibold'>Товар: {product.name}</h2>
-			<ProductForm
-				mode='edit'
+			<EditProductForm
 				id={id}
 				initial={{
 					...product,
