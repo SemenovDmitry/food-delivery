@@ -42,14 +42,8 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 				imageSrc={imageUrlFor(product.imageUrl)}
 				productOptions={productOptions.filter((option) => option.id !== product.id)}
 				product={{
-					id: product.id,
-					name: product.name,
-					description: product.description,
-					price: product.price,
+					...product,
 					type: product.type === 'set' ? 'set' : 'single',
-					emoji: product.emoji,
-					categoryId: product.categoryId,
-					isActive: product.isActive,
 					components: components.map((component) => ({
 						productId: component.productId,
 						qty: component.qty,
