@@ -24,24 +24,13 @@ export async function getActivePromotions(): Promise<Promotion[]> {
 	return filterPromosInWindow(promos, new Date())
 }
 
-/**
- * Сырая акция по id — для активного промо корзины: читаем независимо от
- * окна/активности, валидность на рендере решает calcDiscount (тикет 04).
- */
 export async function getPromotionById(id: string): Promise<Promotion | null> {
 	const [found] = await db.select().from(promotions).where(eq(promotions.id, id))
 	return found ?? null
 }
 
-// ─── Админка (этап 5) ────────────────────────────────────────────────────────
-
 export type AdminPromotionRow = Promotion & { categoryName: string | null }
 
-/**
- * ВСЕ акции без фильтров (задел комментария этапа 2 выше) — таблица
- * /admin/promotions: isActive/isPublic видны админу, скрытые промокоды тоже.
- * Без кеша: админские данные. Пагинация (Q19).
- */
 export async function getAllPromotions({
 	page,
 	perPage,
