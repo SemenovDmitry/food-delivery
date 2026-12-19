@@ -127,15 +127,37 @@ export function ProductForm({
 				<CardContent>
 					<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
 						<div className='grid gap-5 sm:grid-cols-2'>
-							<TextField label='Название' registration={register('name')} error={errors.name} />
-							<TextField
-								label='Цена, ₽'
-								type='number'
-								step='0.01'
-								min='1'
-								inputMode='decimal'
-								registration={register('priceRubles')}
-								error={errors.priceRubles}
+							<Controller
+								control={control}
+								name='name'
+								render={({ field, fieldState }) => (
+									<TextField
+										label='Название'
+										value={field.value}
+										onChange={field.onChange}
+										onBlur={field.onBlur}
+										ref={field.ref}
+										error={fieldState.error}
+									/>
+								)}
+							/>
+							<Controller
+								control={control}
+								name='priceRubles'
+								render={({ field, fieldState }) => (
+									<TextField
+										label='Цена, ₽'
+										type='number'
+										step='0.01'
+										min='1'
+										inputMode='decimal'
+										value={field.value == null ? '' : String(field.value)}
+										onChange={field.onChange}
+										onBlur={field.onBlur}
+										ref={field.ref}
+										error={fieldState.error}
+									/>
+								)}
 							/>
 							<Controller
 								control={control}
@@ -165,11 +187,20 @@ export function ProductForm({
 									/>
 								)}
 							/>
-							<TextField
-								label='Emoji-фолбэк'
-								className='w-24 text-lg'
-								registration={register('emoji')}
-								error={errors.emoji}
+							<Controller
+								control={control}
+								name='emoji'
+								render={({ field, fieldState }) => (
+									<TextField
+										label='Emoji-фолбэк'
+										className='w-24 text-lg'
+										value={field.value}
+										onChange={field.onChange}
+										onBlur={field.onBlur}
+										ref={field.ref}
+										error={fieldState.error}
+									/>
+								)}
 							/>
 							<Controller
 								control={control}
