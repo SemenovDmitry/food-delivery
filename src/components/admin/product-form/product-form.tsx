@@ -17,7 +17,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
 	Select,
@@ -27,6 +26,7 @@ import {
 	SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { TextField } from '@/components/ui/text-field'
 import { Textarea } from '@/components/ui/textarea'
 import { removeProductImage, uploadProductImage } from '@/lib/actions/images'
 import { createProduct, deleteProduct, updateProduct } from '@/lib/actions/products'
@@ -37,7 +37,6 @@ import {
 } from '@/lib/schemas/product'
 
 import { FieldError } from './field-error'
-import { ProductNameField } from './name-field'
 
 export type FormCategory = { id: number; name: string }
 export type FormProductOption = { id: string; name: string }
@@ -120,21 +119,22 @@ export function ProductForm({
 				<CardContent>
 					<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
 						<div className='grid gap-5 sm:grid-cols-2'>
-							<ProductNameField register={register} error={errors.name} />
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='product-price'>Цена, ₽</Label>
-								<Input
-									id='product-price'
-									type='number'
-									step='0.01'
-									min='1'
-									inputMode='decimal'
-									aria-invalid={errors.priceRubles ? true : undefined}
-									aria-describedby={errors.priceRubles ? 'product-price-error' : undefined}
-									{...register('priceRubles')}
-								/>
-								<FieldError id='product-price-error' message={errors.priceRubles?.message} />
-							</div>
+							<TextField
+								label='Название'
+								id='product-name'
+								registration={register('name')}
+								error={errors.name}
+							/>
+							<TextField
+								label='Цена, ₽'
+								id='product-price'
+								type='number'
+								step='0.01'
+								min='1'
+								inputMode='decimal'
+								registration={register('priceRubles')}
+								error={errors.priceRubles}
+							/>
 							<Controller
 								control={control}
 								name='categoryId'
@@ -181,17 +181,13 @@ export function ProductForm({
 									</div>
 								)}
 							/>
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='product-emoji'>Emoji-фолбэк</Label>
-								<Input
-									id='product-emoji'
-									className='w-24 text-lg'
-									aria-invalid={errors.emoji ? true : undefined}
-									aria-describedby={errors.emoji ? 'product-emoji-error' : undefined}
-									{...register('emoji')}
-								/>
-								<FieldError id='product-emoji-error' message={errors.emoji?.message} />
-							</div>
+							<TextField
+								label='Emoji-фолбэк'
+								id='product-emoji'
+								className='w-24 text-lg'
+								registration={register('emoji')}
+								error={errors.emoji}
+							/>
 							<Controller
 								control={control}
 								name='isActive'
