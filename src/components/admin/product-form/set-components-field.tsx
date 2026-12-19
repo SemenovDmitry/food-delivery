@@ -1,6 +1,5 @@
 'use client'
 
-import { useId } from 'react'
 import type { Control } from 'react-hook-form'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 import { Counter } from '@/components/shop/counter'
@@ -23,7 +22,6 @@ type SetComponentsFieldProps = {
 }
 
 export function SetComponentsField({ control, productOptions, error }: SetComponentsFieldProps) {
-	const errorId = useId()
 	const { fields, append, remove, update } = useFieldArray({ control, name: 'components' })
 	const watchedComponents = useWatch({ control, name: 'components' })
 
@@ -101,7 +99,7 @@ export function SetComponentsField({ control, productOptions, error }: SetCompon
 			>
 				Добавить позицию
 			</Button>
-			<FieldMessage id={errorId} error={Boolean(error)} text={error ?? undefined} />
+			<FieldMessage error={Boolean(error)} text={error ?? undefined} />
 		</fieldset>
 	)
 }
