@@ -146,6 +146,7 @@ export function ProductForm({
 								render={({ field, fieldState }) => (
 									<SelectField
 										label='Категория'
+										placeholder='Выберите категорию'
 										options={categoryOptions}
 										value={field.value == null ? undefined : String(field.value)}
 										onValueChange={field.onChange}
@@ -258,7 +259,7 @@ export function ProductForm({
 					</form>
 				</CardContent>
 			</Card>
-			{/* удаление хард (Q16): корзины каскадом, заказы переживают (снапшот) */}
+
 			<Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
 				<DialogContent className='sm:max-w-md'>
 					<DialogHeader>

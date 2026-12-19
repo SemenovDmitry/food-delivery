@@ -1,9 +1,11 @@
 'use client'
 
+import { useId } from 'react'
 import type { Control } from 'react-hook-form'
 import { Controller, useFieldArray, useWatch } from 'react-hook-form'
 import { Counter } from '@/components/shop/counter'
 import { Button } from '@/components/ui/button'
+import { FieldMessage } from '@/components/ui/field-message'
 import {
 	Select,
 	SelectContent,
@@ -12,7 +14,6 @@ import {
 	SelectValue,
 } from '@/components/ui/select'
 import type { ProductFormInput } from '@/lib/schemas/product'
-import { FieldError } from './field-error'
 import type { FormProductOption } from './product-form'
 
 type SetComponentsFieldProps = {
@@ -22,6 +23,7 @@ type SetComponentsFieldProps = {
 }
 
 export function SetComponentsField({ control, productOptions, error }: SetComponentsFieldProps) {
+	const errorId = useId()
 	const { fields, append, remove, update } = useFieldArray({ control, name: 'components' })
 	const watchedComponents = useWatch({ control, name: 'components' })
 
@@ -99,7 +101,7 @@ export function SetComponentsField({ control, productOptions, error }: SetCompon
 			>
 				Добавить позицию
 			</Button>
-			<FieldError message={error} />
+			<FieldMessage id={errorId} error={Boolean(error)} text={error ?? undefined} />
 		</fieldset>
 	)
 }
