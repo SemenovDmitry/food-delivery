@@ -27,7 +27,6 @@ export default function AdminOrderPage({ params }: PageProps<'/admin/orders/[id]
 
 async function OrderContent({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params
-	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(id)) notFound()
 
 	const details = await getOrderById(id)

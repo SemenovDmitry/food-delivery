@@ -1,14 +1,12 @@
 import { cn } from 'cn'
-import type { ComponentProps } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
-import { Input } from '@/components/ui/input'
+import { Input, type InputProps } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-type TextFieldProps = ComponentProps<'input'> & {
+type TextFieldProps = InputProps & {
 	label: string
 	id: string
 	registration: UseFormRegisterReturn
-	/** нейтральная подсказка под инпутом; ошибка RHF перекрывает её */
 	helperText?: string
 	// структурный минимум, не FieldError: у coerce-полей (z.input = unknown) RHF
 	// даёт Merge<FieldError, FieldErrorsImpl<…>>, не присваиваемый листовому типу
@@ -23,43 +21,30 @@ export function TextField({
 	helperText,
 	...inputProps
 }: TextFieldProps) {
-	const showMessage = error?.message != null || helperText != null
 	return (
 		<div className='flex flex-col gap-1.5'>
 			<Label htmlFor={id}>{label}</Label>
 			<Input
 				id={id}
 				aria-invalid={error ? true : undefined}
-				aria-describedby={showMessage ? `${id}-message` : undefined}
+				aria-describedby={error ? `${id}-message` : undefined}
 				{...registration}
 				{...inputProps}
 			/>
-			<FieldMessage id={`${id}-message`} error={error} helperText={helperText} />
+			<HelperMessage
+				id={`${id}-message`}
+				error={Boolean(error)}
+				text={error?.message ?? helperText}
+			/>
 		</div>
 	)
 }
 
-/** Один слот по принципу helperText из Material UI: ошибка краснит и перекрывает подсказку */
-function FieldMessage({
-	id,
-	error,
-	helperText,
-}: {
-	id: string
-	error?: { message?: string }
-	helperText?: string
-}) {
-	const message = error?.message ?? helperText
-	if (message == null) return null
+function HelperMessage({ id, error, text }: { id: string; error: boolean; text?: string }) {
+	if (text == null) return null
 	return (
-		<p
-			id={id}
-			className={cn(
-				'text-sm',
-				error?.message != null ? 'text-destructive' : 'text-muted-foreground',
-			)}
-		>
-			{message}
+		<p id={id} className={cn('text-sm', error ? 'text-destructive' : 'text-muted-foreground')}>
+			{text}
 		</p>
 	)
 }

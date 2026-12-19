@@ -1,7 +1,9 @@
 import { cn } from 'cn'
 import type * as React from 'react'
 
-function Input({ className, type, autoComplete = 'off', ...props }: React.ComponentProps<'input'>) {
+export type InputProps = React.ComponentProps<'input'>
+
+function Input({ className, type, autoComplete = 'off', ...props }: InputProps) {
 	return (
 		<input
 			type={type}

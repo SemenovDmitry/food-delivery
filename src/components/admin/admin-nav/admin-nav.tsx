@@ -7,11 +7,11 @@ import { usePathname } from 'next/navigation'
 const LINKS: { href: string; label: string; roles: ('admin' | 'manager')[] }[] = [
 	{ href: '/admin/orders', label: 'Заказы', roles: ['admin', 'manager'] },
 	{ href: '/admin/chats', label: 'Чаты', roles: ['admin', 'manager'] },
+	{ href: '/admin/products', label: 'Товары', roles: ['admin', 'manager'] },
+	{ href: '/admin/categories', label: 'Категории', roles: ['admin', 'manager'] },
+	{ href: '/admin/promotions', label: 'Акции', roles: ['admin', 'manager'] },
+	{ href: '/admin/users', label: 'Пользователи', roles: ['admin', 'manager'] },
 	{ href: '/admin/payments', label: 'Оплата', roles: ['admin'] },
-	{ href: '/admin/products', label: 'Товары', roles: ['admin'] },
-	{ href: '/admin/categories', label: 'Категории', roles: ['admin'] },
-	{ href: '/admin/promotions', label: 'Акции', roles: ['admin'] },
-	{ href: '/admin/users', label: 'Пользователи', roles: ['admin'] },
 	{ href: '/admin/settings', label: 'Настройки', roles: ['admin'] },
 ]
 

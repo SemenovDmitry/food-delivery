@@ -53,16 +53,10 @@ export type FormProduct = {
 	components: { productId: string; qty: number }[]
 }
 
-/**
- * Форма товара (этап 5, Q16): RHF+zod (паттерн CheckoutForm), цена в рублях
- * (transform ×100 в копейки делает схема), состав сета — useFieldArray
- * (Select товара + Counter qty), виден только при type=set.
- */
 function prepareInitialValues(product?: FormProduct | null): DefaultValues<ProductFormInput> {
 	return {
 		name: product?.name ?? '',
 		description: product?.description ?? '',
-		// input показывает рубли; схема трансформит в копейки
 		priceRubles: product ? product.price / 100 : ('' as unknown as number),
 		type: product?.type ?? 'single',
 		emoji: product?.emoji ?? '🍽️',
@@ -81,15 +75,16 @@ export function ProductForm({
 	categories: FormCategory[]
 	productOptions: FormProductOption[]
 	product?: FormProduct | null
-	/** полный URL текущего фото (строит imageUrlFor на сервере, Q7) */
 	imageSrc?: string | null
 }) {
 	const router = useRouter()
 	const isEdit = product != null
+
 	const [currentSrc, setCurrentSrc] = useState<string | null>(imageSrc)
 	const [isUploading, startUploading] = useTransition()
 	const [deleteOpen, setDeleteOpen] = useState(false)
 	const [isDeleting, startDeleting] = useTransition()
+
 	const {
 		register,
 		handleSubmit,
