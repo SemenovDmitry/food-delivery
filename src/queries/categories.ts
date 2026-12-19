@@ -10,7 +10,6 @@ export type AdminCategoryRow = {
 	productCount: number
 }
 
-/** Все категории с числом товаров — /admin/categories (этап 5). Без кеша: админские данные */
 export async function getCategoriesWithCounts(): Promise<AdminCategoryRow[]> {
 	return await db
 		.select({
@@ -26,7 +25,6 @@ export async function getCategoriesWithCounts(): Promise<AdminCategoryRow[]> {
 		.orderBy(asc(categories.position), asc(categories.id))
 }
 
-/** Опции select'ов админ-форм: {id, name} в порядке витрины */
 export async function getCategoryOptions() {
 	return await db
 		.select({ id: categories.id, name: categories.name })

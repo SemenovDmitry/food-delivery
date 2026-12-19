@@ -8,8 +8,6 @@ import { getProductOptions } from '@/queries/products'
 export const metadata: Metadata = { title: 'Новый товар' }
 
 export default function AdminProductNewPage() {
-	// своя Suspense-граница в сегменте страницы: Suspense из layout не считается
-	// при валидации instant-навигации Next (§5.33)
 	return (
 		<Suspense fallback={null}>
 			<ProductNewContent />
@@ -18,7 +16,6 @@ export default function AdminProductNewPage() {
 }
 
 async function ProductNewContent() {
-	// §5.3: uncached-запросы — только после гейта (не исполнять на пререндере)
 	await connection()
 	const [categoryOptions, productOptions] = await Promise.all([
 		getCategoryOptions(),
