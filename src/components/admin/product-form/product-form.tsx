@@ -18,7 +18,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
 import {
 	Select,
 	SelectContent,
@@ -28,8 +27,8 @@ import {
 } from '@/components/ui/select'
 import { SelectField } from '@/components/ui/select-field'
 import { SwitchField } from '@/components/ui/switch-field'
+import { TextAreaField } from '@/components/ui/text-area-field'
 import { TextField } from '@/components/ui/text-field'
-import { Textarea } from '@/components/ui/textarea'
 import { removeProductImage, uploadProductImage } from '@/lib/actions/images'
 import { createProduct, deleteProduct, updateProduct } from '@/lib/actions/products'
 import {
@@ -216,11 +215,11 @@ export function ProductForm({
 							/>
 						</div>
 
-						<div className='flex flex-col gap-1.5'>
-							<Label htmlFor='product-description'>Описание</Label>
-							<Textarea id='product-description' rows={2} {...register('description')} />
-							<FieldError message={errors.description?.message} />
-						</div>
+						<TextAreaField
+							label='Описание'
+							registration={register('description')}
+							error={errors.description}
+						/>
 
 						{isEdit && (
 							<fieldset className='space-y-3 rounded-lg border p-4'>
