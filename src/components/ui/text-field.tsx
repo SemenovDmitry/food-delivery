@@ -8,7 +8,6 @@ import { Label } from '@/components/ui/label'
 
 type TextFieldProps = InputProps & {
 	label: string
-	// явный id — стабильный якорь для e2e/DOM; не задан → useId (уникальность гарантирована)
 	id?: string
 	registration?: UseFormRegisterReturn
 	helperText?: string

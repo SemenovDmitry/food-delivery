@@ -26,7 +26,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@/components/ui/select'
-import { FormSelectField } from '@/components/ui/select-form-field'
+import { SelectField } from '@/components/ui/select-field'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/text-field'
 import { Textarea } from '@/components/ui/textarea'
@@ -137,21 +137,33 @@ export function ProductForm({
 								registration={register('priceRubles')}
 								error={errors.priceRubles}
 							/>
-							<FormSelectField
-								label='Категория'
-								placeholder='Выберите категорию'
+							<Controller
+								control={control}
 								name='categoryId'
-								control={control}
-								options={categoryOptions}
+								render={({ field, fieldState }) => (
+									<SelectField
+										label='Категория'
+										options={categoryOptions}
+										value={field.value == null ? undefined : String(field.value)}
+										onValueChange={field.onChange}
+										error={fieldState.error}
+									/>
+								)}
 							/>
-							<FormSelectField
-								label='Тип'
-								name='type'
+							<Controller
 								control={control}
-								options={[
-									{ value: 'single', label: 'Одиночный товар' },
-									{ value: 'set', label: 'Сет' },
-								]}
+								name='type'
+								render={({ field }) => (
+									<SelectField
+										label='Тип'
+										value={field.value}
+										onValueChange={field.onChange}
+										options={[
+											{ value: 'single', label: 'Одиночный товар' },
+											{ value: 'set', label: 'Сет' },
+										]}
+									/>
+								)}
 							/>
 							<TextField
 								label='Emoji-фолбэк'
