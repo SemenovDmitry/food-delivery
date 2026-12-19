@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
+import type { DefaultValues } from 'react-hook-form'
 import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Counter } from '@/components/shop/counter'
@@ -57,6 +58,20 @@ export type FormProduct = {
  * (transform ×100 в копейки делает схема), состав сета — useFieldArray
  * (Select товара + Counter qty), виден только при type=set.
  */
+function prepareInitialValues(product?: FormProduct | null): DefaultValues<ProductFormInput> {
+	return {
+		name: product?.name ?? '',
+		description: product?.description ?? '',
+		// input показывает рубли; схема трансформит в копейки
+		priceRubles: product ? product.price / 100 : ('' as unknown as number),
+		type: product?.type ?? 'single',
+		emoji: product?.emoji ?? '🍽️',
+		categoryId: product?.categoryId ?? ('' as unknown as number),
+		isActive: product?.isActive ?? true,
+		components: product?.components ?? [],
+	}
+}
+
 export function ProductForm({
 	categories,
 	productOptions,
@@ -84,17 +99,7 @@ export function ProductForm({
 	} = useForm<ProductFormInput, unknown, ProductFormValues>({
 		resolver: zodResolver(productFormSchema),
 		mode: 'onTouched',
-		defaultValues: {
-			name: product?.name ?? '',
-			description: product?.description ?? '',
-			// input показывает рубли; схема трансформит в копейки
-			priceRubles: product ? product.price / 100 : ('' as unknown as number),
-			type: product?.type ?? 'single',
-			emoji: product?.emoji ?? '🍽️',
-			categoryId: product?.categoryId ?? ('' as unknown as number),
-			isActive: product?.isActive ?? true,
-			components: product?.components ?? [],
-		},
+		defaultValues: prepareInitialValues(product),
 	})
 	const { fields, append, remove, update } = useFieldArray({ control, name: 'components' })
 	const productType = watch('type')
