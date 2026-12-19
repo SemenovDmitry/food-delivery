@@ -27,7 +27,7 @@ import {
 	SelectValue,
 } from '@/components/ui/select'
 import { SelectField } from '@/components/ui/select-field'
-import { Switch } from '@/components/ui/switch'
+import { SwitchField } from '@/components/ui/switch-field'
 import { TextField } from '@/components/ui/text-field'
 import { Textarea } from '@/components/ui/textarea'
 import { removeProductImage, uploadProductImage } from '@/lib/actions/images'
@@ -175,16 +175,12 @@ export function ProductForm({
 								control={control}
 								name='isActive'
 								render={({ field }) => (
-									<div className='flex items-center gap-3 pt-6'>
-										<Switch
-											id='product-active'
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-										<Label htmlFor='product-active' className='text-sm font-normal'>
-											Показывать в каталоге
-										</Label>
-									</div>
+									<SwitchField
+										label='Показывать в каталоге'
+										className='pt-6'
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
 								)}
 							/>
 						</div>
