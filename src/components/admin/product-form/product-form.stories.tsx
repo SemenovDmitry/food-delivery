@@ -6,9 +6,8 @@ import { type FormProduct, type FormProductOption, ProductForm } from './product
  * Форма товара (этап 5, Q16): RHF+zod, состав сета — useFieldArray.
  * Actions createProduct/updateProduct/deleteProduct/uploadProductImage/
  * removeProductImage замоканы алиасами (.storybook/mocks/*, тикет 05).
- * imageSrc=null во всех сторях — next/image remote в iframe не конфигурим;
- * фото-филдсет виден только в edit (спека слайса 3). Диалог удаления —
- * интеракция, inline-валидация/тосты — прод-пути приёмки этапа 5.
+ * imageSrc=null во всех сторях — next/image remote в iframe не конфигурим.
+ * Диалог удаления — интеракция, inline-валидация/тосты — прод-пути приёмки.
  */
 const meta = {
 	title: 'Admin/ProductForm',
@@ -29,14 +28,17 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Создание: пустые дефолты, emoji-заглушка 🍽️, без фото-филдсета и delete */
-export const Create: Story = {}
+/** Создание: пустые дефолты, emoji-заглушка 🍽️, фото в hold-режиме */
+export const Create: Story = {
+	args: { mode: 'create' },
+}
 
 /** Редактирование: префилл Маргариты + delete-кнопка + поле фото («Фото нет») */
 export const Edit: Story = {
 	args: {
-		product: {
-			id: '11111111-1111-1111-1111-111111111111',
+		mode: 'edit',
+		id: '11111111-1111-1111-1111-111111111111',
+		initial: {
 			name: 'Маргарита',
 			description: 'Классика на томатном соусе',
 			price: 59000,
@@ -46,14 +48,16 @@ export const Edit: Story = {
 			isActive: true,
 			components: [],
 		} satisfies FormProduct,
+		imageSrc: null,
 	},
 }
 
 /** Сет-состав: fieldset useFieldArray с 2 позициями (Select товара + Counter qty) */
 export const SetComposition: Story = {
 	args: {
-		product: {
-			id: '22222222-2222-2222-2222-222222222222',
+		mode: 'edit',
+		id: '22222222-2222-2222-2222-222222222222',
+		initial: {
 			name: 'Шаурма для двоих',
 			description: 'Сет из двух шаурм и напитка',
 			price: 69000,
@@ -66,5 +70,6 @@ export const SetComposition: Story = {
 				{ productId: '55555555-5555-5555-5555-555555555555', qty: 1 },
 			],
 		} satisfies FormProduct,
+		imageSrc: null,
 	},
 }

@@ -38,16 +38,18 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 		<>
 			<h2 className='text-xl font-semibold'>Товар: {product.name}</h2>
 			<ProductForm
-				categories={categoryOptions}
-				imageSrc={imageUrlFor(product.imageUrl)}
-				productOptions={productOptions.filter((option) => option.id !== product.id)}
-				product={{
+				mode='edit'
+				id={id}
+				initial={{
 					...product,
 					components: components.map((component) => ({
 						productId: component.productId,
 						qty: component.qty,
 					})),
 				}}
+				imageSrc={imageUrlFor(product.imageUrl)}
+				categories={categoryOptions}
+				productOptions={productOptions.filter((option) => option.id !== product.id)}
 			/>
 		</>
 	)

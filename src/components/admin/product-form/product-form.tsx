@@ -35,7 +35,6 @@ import { SetComponentsField } from './set-components-field'
 
 export type FormProductOption = { id: string; name: string }
 export type FormProduct = {
-	id: string
 	name: string
 	description: string | null
 	price: number // копейки
@@ -59,26 +58,33 @@ function prepareInitialValues(product?: FormProduct | null): DefaultValues<Produ
 	}
 }
 
-export function ProductForm({
-	categories,
-	productOptions,
-	product,
-	imageSrc = null,
-}: {
-	categories: CategoryOption[]
-	productOptions: FormProductOption[]
-	product?: FormProduct | null
-	imageSrc?: string | null
-}) {
-	const router = useRouter()
-	const isEdit = product != null
+type ProductFormProps =
+	| {
+			mode: 'create'
+			categories: CategoryOption[]
+			productOptions: FormProductOption[]
+	  }
+	| {
+			mode: 'edit'
+			id: string
+			initial: FormProduct
+			imageSrc: string | null
+			categories: CategoryOption[]
+			productOptions: FormProductOption[]
+	  }
 
-	const [currentSrc, setCurrentSrc] = useState<string | null>(imageSrc)
+export function ProductForm(props: ProductFormProps) {
+	const router = useRouter()
+	const isEdit = props.mode === 'edit'
+
+	const [currentSrc, setCurrentSrc] = useState<string | null>(
+		props.mode === 'edit' ? props.imageSrc : null,
+	)
 	const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string } | null>(null)
 	const [deleteOpen, setDeleteOpen] = useState(false)
 	const [isDeleting, startDeleting] = useTransition()
 
-	const categoryOptions = categories.map((category) => ({
+	const categoryOptions = props.categories.map((category) => ({
 		value: String(category.id),
 		label: category.name,
 	}))
@@ -92,13 +98,13 @@ export function ProductForm({
 	} = useForm<ProductFormInput, unknown, ProductFormValues>({
 		resolver: zodResolver(productFormSchema),
 		mode: 'onTouched',
-		defaultValues: prepareInitialValues(product),
+		defaultValues: prepareInitialValues(props.mode === 'edit' ? props.initial : null),
 	})
 
 	const productType = watch('type')
 
 	async function onSubmit(values: ProductFormValues) {
-		if (!isEdit) {
+		if (props.mode === 'create') {
 			// create: товар нужен раньше фото — id отдаёт createProduct, картинку льём следом
 			const created = await createProduct(values)
 			if (created.data === null) {
@@ -122,7 +128,7 @@ export function ProductForm({
 			return
 		}
 
-		const result = await updateProduct(product.id, values)
+		const result = await updateProduct(props.id, values)
 		if (result.data === null) {
 			toast.error(result.error)
 			return
@@ -227,12 +233,12 @@ export function ProductForm({
 							src={currentSrc}
 							onSrcChange={setCurrentSrc}
 							hint={
-								product
+								isEdit
 									? 'Фото нет — витрина показывает emoji-фолбэк. Загрузите JPEG/PNG/WebP до 5 МБ (width → 800px, webp).'
 									: 'Выберите фото — оно загрузится сразу после создания товара (JPEG/PNG/WebP до 5 МБ).'
 							}
 							upload={async (file) => {
-								if (!product) {
+								if (props.mode === 'create') {
 									// товар ещё не создан: держим файл, льём в MinIO после createProduct
 									if (pendingImage) URL.revokeObjectURL(pendingImage.previewUrl)
 									const previewUrl = URL.createObjectURL(file)
@@ -241,7 +247,7 @@ export function ProductForm({
 								}
 								const formData = new FormData()
 								formData.set('file', file)
-								const result = await uploadProductImage(product.id, formData)
+								const result = await uploadProductImage(props.id, formData)
 								if (result.data === null) {
 									toast.error(result.error)
 									return null
@@ -250,12 +256,12 @@ export function ProductForm({
 								return result.data.src
 							}}
 							remove={async () => {
-								if (!product) {
+								if (props.mode === 'create') {
 									if (pendingImage) URL.revokeObjectURL(pendingImage.previewUrl)
 									setPendingImage(null)
 									return true
 								}
-								const result = await removeProductImage(product.id)
+								const result = await removeProductImage(props.id)
 								if (result.data === null) {
 									toast.error(result.error)
 									return false
@@ -266,7 +272,7 @@ export function ProductForm({
 						/>
 
 						{productType === 'set' && (
-							<SetComponentsField control={control} productOptions={productOptions} />
+							<SetComponentsField control={control} productOptions={props.productOptions} />
 						)}
 
 						<div className='flex items-center justify-between gap-2'>
@@ -297,9 +303,9 @@ export function ProductForm({
 					<DialogHeader>
 						<DialogTitle>Удалить товар?</DialogTitle>
 						<DialogDescription>
-							«{product?.name}» исчезнет из каталога и корзин навсегда. Прошлые заказы сохранят
-							снапшот позиций. Товар, входящий в состав сетов, не удалится — сервер вернёт ошибку с
-							числом сетов.
+							«{props.mode === 'edit' ? props.initial.name : ''}» исчезнет из каталога и корзин
+							навсегда. Прошлые заказы сохранят снапшот позиций. Товар, входящий в состав сетов, не
+							удалится — сервер вернёт ошибку с числом сетов.
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
@@ -309,10 +315,10 @@ export function ProductForm({
 						<Button
 							variant='destructive'
 							disabled={isDeleting}
-							onClick={() =>
-								product &&
+							onClick={() => {
+								if (props.mode !== 'edit') return
 								startDeleting(async () => {
-									const result = await deleteProduct(product.id)
+									const result = await deleteProduct(props.id)
 									if (result.data === null) {
 										toast.error(result.error)
 										setDeleteOpen(false)
@@ -321,7 +327,7 @@ export function ProductForm({
 									toast.success('Товар удалён')
 									router.push('/admin/products')
 								})
-							}
+							}}
 						>
 							Удалить
 						</Button>

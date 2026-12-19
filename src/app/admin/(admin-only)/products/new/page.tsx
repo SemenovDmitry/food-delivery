@@ -25,7 +25,7 @@ async function ProductNewContent() {
 	return (
 		<div className='space-y-4'>
 			<h2 className='text-xl font-semibold'>Новый товар</h2>
-			<ProductForm categories={categoryOptions} productOptions={productOptions} />
+			<ProductForm mode='create' categories={categoryOptions} productOptions={productOptions} />
 		</div>
 	)
 }
