@@ -1,12 +1,15 @@
+'use client'
+
 import { cn } from 'cn'
+import { useId } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Input, type InputProps } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 type TextFieldProps = InputProps & {
 	label: string
-	id: string
-	// опционален: без формы поле управляется нативными value/onChange/defaultValue
+	// явный id — стабильный якорь для e2e/DOM; не задан → useId (уникальность гарантирована)
+	id?: string
 	registration?: UseFormRegisterReturn
 	helperText?: string
 	// структурный минимум, не FieldError: у coerce-полей (z.input = unknown) RHF
@@ -16,12 +19,14 @@ type TextFieldProps = InputProps & {
 
 export function TextField({
 	label,
-	id,
+	id: idProp,
 	registration,
 	error,
 	helperText,
 	...inputProps
 }: TextFieldProps) {
+	const autoId = useId()
+	const id = idProp ?? autoId
 	return (
 		<div className='flex flex-col gap-1.5'>
 			<Label htmlFor={id}>{label}</Label>
