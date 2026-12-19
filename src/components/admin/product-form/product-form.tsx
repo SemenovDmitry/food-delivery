@@ -26,6 +26,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from '@/components/ui/select'
+import { SelectField } from '@/components/ui/select-field'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/text-field'
 import { Textarea } from '@/components/ui/textarea'
@@ -129,33 +130,16 @@ export function ProductForm({
 								registration={register('priceRubles')}
 								error={errors.priceRubles}
 							/>
-							<Controller
+							<SelectField
+								label='Категория'
+								id='product-category'
+								placeholder='Выберите категорию'
+								options={categories.map((category) => ({
+									value: String(category.id),
+									label: category.name,
+								}))}
 								control={control}
 								name='categoryId'
-								render={({ field, fieldState }) => (
-									<div className='flex flex-col gap-1.5'>
-										<Label htmlFor='product-category'>Категория</Label>
-										<Select
-											value={field.value ? String(field.value) : ''}
-											onValueChange={(v) => field.onChange(Number(v))}
-										>
-											<SelectTrigger
-												id='product-category'
-												aria-invalid={fieldState.error ? true : undefined}
-											>
-												<SelectValue placeholder='Выберите категорию' />
-											</SelectTrigger>
-											<SelectContent>
-												{categories.map((category) => (
-													<SelectItem key={category.id} value={String(category.id)}>
-														{category.name}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-										<FieldError message={fieldState.error?.message} />
-									</div>
-								)}
 							/>
 							<Controller
 								control={control}

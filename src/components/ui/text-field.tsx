@@ -1,8 +1,8 @@
 'use client'
 
-import { cn } from 'cn'
 import { useId } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
+import { FieldMessage } from '@/components/ui/field-message'
 import { Input, type InputProps } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -37,20 +37,11 @@ export function TextField({
 				{...(registration ?? {})}
 				{...inputProps}
 			/>
-			<HelperMessage
+			<FieldMessage
 				id={`${id}-message`}
 				error={Boolean(error)}
 				text={error?.message ?? helperText}
 			/>
 		</div>
-	)
-}
-
-function HelperMessage({ id, error, text }: { id: string; error: boolean; text?: string }) {
-	if (text == null) return null
-	return (
-		<p id={id} className={cn('text-sm', error ? 'text-destructive' : 'text-muted-foreground')}>
-			{text}
-		</p>
 	)
 }
