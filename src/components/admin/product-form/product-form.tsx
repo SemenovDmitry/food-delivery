@@ -119,15 +119,9 @@ export function ProductForm({
 				<CardContent>
 					<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
 						<div className='grid gap-5 sm:grid-cols-2'>
-							<TextField
-								label='Название'
-								id='product-name'
-								registration={register('name')}
-								error={errors.name}
-							/>
+							<TextField label='Название' registration={register('name')} error={errors.name} />
 							<TextField
 								label='Цена, ₽'
-								id='product-price'
 								type='number'
 								step='0.01'
 								min='1'
@@ -183,7 +177,6 @@ export function ProductForm({
 							/>
 							<TextField
 								label='Emoji-фолбэк'
-								id='product-emoji'
 								className='w-24 text-lg'
 								registration={register('emoji')}
 								error={errors.emoji}
