@@ -32,8 +32,8 @@ import {
 	type PromotionFormValues,
 	promotionFormSchema,
 } from '@/lib/schemas/promotion'
+import type { CategoryOption } from '@/queries/categories'
 
-export type FormCategory = { id: number; name: string }
 export type FormPromotion = {
 	id: string
 	name: string
@@ -66,7 +66,7 @@ export function PromotionForm({
 	categories,
 	promotion,
 }: {
-	categories: FormCategory[]
+	categories: CategoryOption[]
 	promotion?: FormPromotion | null
 }) {
 	const router = useRouter()

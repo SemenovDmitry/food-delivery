@@ -37,10 +37,10 @@ import {
 	type ProductFormValues,
 	productFormSchema,
 } from '@/lib/schemas/product'
+import type { CategoryOption } from '@/queries/categories'
 
 import { FieldError } from './field-error'
 
-export type FormCategory = { id: number; name: string }
 export type FormProductOption = { id: string; name: string }
 export type FormProduct = {
 	id: string
@@ -73,7 +73,7 @@ export function ProductForm({
 	product,
 	imageSrc = null,
 }: {
-	categories: FormCategory[]
+	categories: CategoryOption[]
 	productOptions: FormProductOption[]
 	product?: FormProduct | null
 	imageSrc?: string | null

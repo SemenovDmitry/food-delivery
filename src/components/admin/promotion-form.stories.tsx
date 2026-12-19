@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { type FormCategory, type FormPromotion, PromotionForm } from './promotion-form'
+import type { CategoryOption } from '@/queries/categories'
+import { type FormPromotion, PromotionForm } from './promotion-form'
 
 /**
  * Форма акции (этап 5, Q9): тип/размер скидки, скоуп, minTotal, окно дат,
@@ -15,7 +16,7 @@ const meta = {
 			{ id: 1, name: 'Пицца' },
 			{ id: 2, name: 'Шаурма' },
 			{ id: 3, name: 'Сеты' },
-		] satisfies FormCategory[],
+		] satisfies CategoryOption[],
 	},
 } satisfies Meta<typeof PromotionForm>
 export default meta

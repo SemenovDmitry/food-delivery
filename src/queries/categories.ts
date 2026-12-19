@@ -33,3 +33,5 @@ export async function getCategoryOptions() {
 		.from(categories)
 		.orderBy(asc(categories.position), asc(categories.id))
 }
+
+export type CategoryOption = Awaited<ReturnType<typeof getCategoryOptions>>[number]

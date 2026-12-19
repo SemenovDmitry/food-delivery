@@ -1,10 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import {
-	type FormCategory,
-	type FormProduct,
-	type FormProductOption,
-	ProductForm,
-} from './product-form'
+import type { CategoryOption } from '@/queries/categories'
+import { type FormProduct, type FormProductOption, ProductForm } from './product-form'
 
 /**
  * Форма товара (этап 5, Q16): RHF+zod, состав сета — useFieldArray.
@@ -22,7 +18,7 @@ const meta = {
 			{ id: 1, name: 'Пицца' },
 			{ id: 2, name: 'Шаурма' },
 			{ id: 3, name: 'Сеты' },
-		] satisfies FormCategory[],
+		] satisfies CategoryOption[],
 		productOptions: [
 			{ id: '11111111-1111-1111-1111-111111111111', name: 'Маргарита' },
 			{ id: '44444444-4444-4444-4444-444444444444', name: 'Классическая' },
