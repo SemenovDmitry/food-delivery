@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { CreateBucketCommand, HeadBucketCommand, PutBucketPolicyCommand } from '@aws-sdk/client-s3'
 import { and, eq } from 'drizzle-orm'
+import type { PromoDiscountType } from '../lib/constants'
 import { S3_BUCKET, s3Client } from '../lib/s3'
 import { db } from './index'
 import {
@@ -176,7 +177,7 @@ const SEED_SET_ITEMS: { setName: string; items: { productName: string; qty: numb
 type SeedPromotion = {
 	name: string
 	code: string | null
-	discountType: 'percent' | 'fixed'
+	discountType: PromoDiscountType
 	discountValue: number
 	categorySlug?: string
 	minTotal?: number

@@ -1,4 +1,5 @@
 import type { OrderStatus } from '@/db/schema'
+import type { PromoDiscountType } from '@/lib/constants'
 
 /** Копейки → рубли (GLOSSARY «Копейка»: вывод только через formatPrice) */
 export function formatPrice(kopecks: number): string {
@@ -12,7 +13,10 @@ export function formatPrice(kopecks: number): string {
 }
 
 /** «−20%» | «−150 ₽» — подпись выгоды акции */
-export function formatDiscount(promo: { discountType: string; discountValue: number }): string {
+export function formatDiscount(promo: {
+	discountType: PromoDiscountType
+	discountValue: number
+}): string {
 	return promo.discountType === 'percent'
 		? `−${promo.discountValue}%`
 		: `−${formatPrice(promo.discountValue)}`

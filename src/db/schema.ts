@@ -10,7 +10,7 @@ import {
 	unique,
 	uuid,
 } from 'drizzle-orm/pg-core'
-import { PRODUCT_TYPES } from '../lib/constants'
+import { PRODUCT_TYPES, PROMO_DISCOUNT_TYPES } from '../lib/constants'
 
 export const ORDER_STATUSES = [
 	'created',
@@ -160,8 +160,8 @@ export const promotions = pgTable('promotions', {
 	name: text('name').notNull(),
 	/** null → акция без кода */
 	code: text('code').unique(),
-	/** percent | fixed */
-	discountType: text('discount_type').notNull(),
+	/** percent | fixed — union из PROMO_DISCOUNT_TYPES: TS-тип колонки, хранилище остаётся текстом */
+	discountType: text('discount_type', { enum: PROMO_DISCOUNT_TYPES }).notNull(),
 	/** percent: 1–99; fixed: копейки */
 	discountValue: integer('discount_value').notNull(),
 	/**

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PROMO_DISCOUNT_TYPES } from '@/lib/constants'
 
 /** '' | datetime-local → Date | null (окно действия акции) */
 const optionalDate = z
@@ -27,7 +28,7 @@ export const promotionFormSchema = z
 					.regex(/^[A-Z0-9_-]{3,30}$/, 'Латиница, цифры, дефисы; 3–30 символов')
 					.nullable(),
 			),
-		discountType: z.enum(['percent', 'fixed']),
+		discountType: z.enum(PROMO_DISCOUNT_TYPES),
 		discountPercent: z.coerce.number().optional(),
 		discountRubles: z.coerce.number().optional(),
 		categoryId: z.coerce
@@ -105,7 +106,7 @@ export const promotionServerSchema = z
 			.string()
 			.regex(/^[A-Z0-9_-]{3,30}$/, 'Латиница, цифры, дефисы; 3–30 символов')
 			.nullable(),
-		discountType: z.enum(['percent', 'fixed']),
+		discountType: z.enum(PROMO_DISCOUNT_TYPES),
 		discountValue: z.number().int().min(1, 'Скидка должна быть положительной'),
 		categoryId: z.number().int().min(1).nullable(),
 		minTotal: z.number().int().min(0),
