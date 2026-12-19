@@ -118,7 +118,8 @@ function SelectBox({
 			>
 				<SelectValue placeholder={placeholder} />
 			</SelectTrigger>
-			<SelectContent>
+			{/* popper — поповер под якорем-триггером; item-aligned (дефолт Radix) накрывает поле */}
+			<SelectContent position='popper'>
 				{options.map((option) => (
 					<SelectItem key={option.value} value={option.value}>
 						{option.label}
