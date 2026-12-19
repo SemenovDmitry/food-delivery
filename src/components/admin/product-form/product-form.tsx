@@ -36,6 +36,9 @@ import {
 	productFormSchema,
 } from '@/lib/schemas/product'
 
+import { FieldError } from './field-error'
+import { ProductNameField } from './name-field'
+
 export type FormCategory = { id: number; name: string }
 export type FormProductOption = { id: string; name: string }
 export type FormProduct = {
@@ -117,16 +120,7 @@ export function ProductForm({
 				<CardContent>
 					<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
 						<div className='grid gap-5 sm:grid-cols-2'>
-							<div className='flex flex-col gap-1.5'>
-								<Label htmlFor='product-name'>Название</Label>
-								<Input
-									id='product-name'
-									aria-invalid={errors.name ? true : undefined}
-									aria-describedby={errors.name ? 'product-name-error' : undefined}
-									{...register('name')}
-								/>
-								<FieldError id='product-name-error' message={errors.name?.message} />
-							</div>
+							<ProductNameField register={register} error={errors.name} />
 							<div className='flex flex-col gap-1.5'>
 								<Label htmlFor='product-price'>Цена, ₽</Label>
 								<Input
@@ -433,14 +427,5 @@ export function ProductForm({
 				</DialogContent>
 			</Dialog>
 		</>
-	)
-}
-
-function FieldError({ id, message }: { id?: string; message?: string }) {
-	if (!message) return null
-	return (
-		<p id={id} className='text-sm text-destructive'>
-			{message}
-		</p>
 	)
 }
