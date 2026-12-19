@@ -2,8 +2,8 @@ import type { SQL } from 'drizzle-orm'
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 
 import { db } from '@/db'
-import type { Order, OrderItem, Promotion } from '@/db/schema'
-import { orderItems, orders, promotions } from '@/db/schema'
+import type { Order, OrderItem, OrderStatusEvent, Promotion } from '@/db/schema'
+import { orderItems, orderStatusEvents, orders, promotions } from '@/db/schema'
 import { ACTIVE_STATUSES, isOrderStatus, TERMINAL_STATUSES } from '@/lib/order-timeline'
 import type { OrdersStatusFilter } from '@/lib/schemas/admin-list'
 
@@ -31,6 +31,14 @@ export async function getOrderById(orderId: string): Promise<OrderDetails | null
 	}
 
 	return { order, items, promo }
+}
+
+export async function getOrderStatusEvents(orderId: string): Promise<OrderStatusEvent[]> {
+	return db
+		.select()
+		.from(orderStatusEvents)
+		.where(eq(orderStatusEvents.orderId, orderId))
+		.orderBy(asc(orderStatusEvents.createdAt))
 }
 
 async function fetchUserOrders(userId: string, extraWhere?: SQL): Promise<UserOrder[]> {

@@ -35,6 +35,11 @@ export async function getLiveUser(userId: string): Promise<LiveUser | null> {
 	return row ?? null
 }
 
+export async function getUserEmail(userId: string): Promise<string | null> {
+	const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId))
+	return row?.email ?? null
+}
+
 /**
  * Список пользователей для /admin/users (этап 5, Q12/Q24): по умолчанию видны
  * активные (deleted_at IS NULL), archived=1 — только архив; поиск ?q= — ilike

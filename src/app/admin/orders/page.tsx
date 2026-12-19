@@ -143,9 +143,9 @@ async function OrdersTable({
 								<TableRow key={order.id}>
 									<TableCell>
 										<Link
-											href={`/orders/${order.id}`}
+											href={`/admin/orders/${order.id}`}
 											className='font-mono text-sm underline-offset-2 hover:underline'
-											title='Открыть квитанцию'
+											title='Открыть карточку заказа'
 										>
 											№ {order.id.slice(0, 8)}
 										</Link>
