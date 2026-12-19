@@ -113,15 +113,17 @@ function SelectBox({
 		<Select value={value} onValueChange={onValueChange}>
 			<SelectTrigger
 				id={id}
+				className='cursor-pointer'
 				aria-invalid={invalid ? true : undefined}
 				aria-describedby={describedBy}
 			>
 				<SelectValue placeholder={placeholder} />
 			</SelectTrigger>
-			{/* popper — поповер под якорем-триггером; item-aligned (дефолт Radix) накрывает поле */}
-			<SelectContent position='popper'>
+			{/* popper — поповер под якорем-триггером; item-aligned (дефолт Radix) накрывает поле;
+			    align='start' — по левому краю триггера, не по центру */}
+			<SelectContent position='popper' align='start'>
 				{options.map((option) => (
-					<SelectItem key={option.value} value={option.value}>
+					<SelectItem key={option.value} value={option.value} className='cursor-pointer'>
 						{option.label}
 					</SelectItem>
 				))}
