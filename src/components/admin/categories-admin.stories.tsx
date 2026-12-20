@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import type { AdminCategoryRow } from '@/queries/categories'
+import type { AdminCategory } from '@/queries/categories'
 import { CategoriesAdmin } from './categories-admin'
 
 /**
@@ -24,6 +24,6 @@ export const List: Story = {
 			{ id: 3, slug: 'sets', name: 'Сеты', position: 3, productCount: 3 },
 			{ id: 4, slug: 'drinks', name: 'Напитки', position: 4, productCount: 4 },
 			{ id: 5, slug: 'desserts', name: 'Десерты', position: 5, productCount: 3 },
-		] satisfies AdminCategoryRow[],
+		] satisfies AdminCategory[],
 	},
 }

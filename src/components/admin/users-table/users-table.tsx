@@ -15,20 +15,14 @@ import {
 } from '@/components/ui/dialog'
 import { archiveUser, banUser, restoreUser, unbanUser } from '@/lib/actions/users'
 import { formatDate } from '@/lib/format'
-import type { AdminUserRow } from '@/queries/users'
+import type { AdminUser } from '@/queries/users'
 
-export function UsersTable({
-	rows,
-	currentUserId,
-}: {
-	rows: AdminUserRow[]
-	currentUserId: string
-}) {
+export function UsersTable({ rows, currentUserId }: { rows: AdminUser[]; currentUserId: string }) {
 	const router = useRouter()
 	const [isPending, startTransition] = useTransition()
-	const [archiving, setArchiving] = useState<AdminUserRow | null>(null)
+	const [archiving, setArchiving] = useState<AdminUser | null>(null)
 
-	function ban(row: AdminUserRow) {
+	function ban(row: AdminUser) {
 		startTransition(async () => {
 			const result = await banUser(row.id)
 			if (result.data === null) {
@@ -40,7 +34,7 @@ export function UsersTable({
 		})
 	}
 
-	function unban(row: AdminUserRow) {
+	function unban(row: AdminUser) {
 		startTransition(async () => {
 			const result = await unbanUser(row.id)
 			if (result.data === null) {
@@ -67,7 +61,7 @@ export function UsersTable({
 		})
 	}
 
-	function restore(row: AdminUserRow) {
+	function restore(row: AdminUser) {
 		startTransition(async () => {
 			const result = await restoreUser(row.id)
 			if (result.data === null) {

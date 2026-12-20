@@ -29,7 +29,7 @@ export async function getPromotionById(id: string): Promise<Promotion | null> {
 	return found ?? null
 }
 
-export type AdminPromotionRow = Promotion & { categoryName: string | null }
+export type AdminPromotion = Promotion & { categoryName: string | null }
 
 export async function getAllPromotions({
 	page,
@@ -37,7 +37,7 @@ export async function getAllPromotions({
 }: {
 	page: number
 	perPage: number
-}): Promise<{ rows: AdminPromotionRow[]; total: number }> {
+}): Promise<{ rows: AdminPromotion[]; total: number }> {
 	const rows = await db
 		.select({
 			promotion: promotions,

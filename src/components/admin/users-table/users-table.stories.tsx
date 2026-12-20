@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import type { AdminUserRow } from '@/queries/users'
+import type { AdminUser } from '@/queries/users'
 import { UsersTable } from './users-table'
 
 /**
@@ -65,7 +65,7 @@ export const Table: Story = {
 				deletedAt: null,
 				orderCount: 12,
 			},
-		] satisfies AdminUserRow[],
+		] satisfies AdminUser[],
 	},
 }
 
@@ -95,7 +95,7 @@ export const Archived: Story = {
 				deletedAt: new Date('2026-12-05T09:00:00Z'),
 				orderCount: 1,
 			},
-		] satisfies AdminUserRow[],
+		] satisfies AdminUser[],
 	},
 }
 

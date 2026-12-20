@@ -78,7 +78,7 @@ export function getTerminalOrders(userId: string): Promise<UserOrder[]> {
 
 // ─── Админка (этап 5) ────────────────────────────────────────────────────────
 
-export type AdminOrderRow = {
+export type AdminOrder = {
 	order: Order
 	itemCount: number
 	total: number
@@ -93,7 +93,7 @@ export async function getAdminOrders({
 	page: number
 	perPage: number
 }): Promise<{
-	rows: AdminOrderRow[]
+	rows: AdminOrder[]
 	total: number
 }> {
 	const where =

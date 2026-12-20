@@ -3,7 +3,7 @@ import { db } from '@/db'
 import { orders, user } from '@/db/schema'
 import { phoneSearchDigits } from '@/lib/phone'
 
-export type AdminUserRow = {
+export type AdminUser = {
 	id: string
 	name: string
 	email: string
@@ -58,7 +58,7 @@ export async function getUsersList({
 	perPage: number
 	archived: boolean
 }): Promise<{
-	rows: AdminUserRow[]
+	rows: AdminUser[]
 	total: number
 }> {
 	const search = q.trim()

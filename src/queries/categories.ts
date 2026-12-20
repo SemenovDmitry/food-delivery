@@ -17,7 +17,7 @@ export async function getCategoriesWithCounts() {
 		.orderBy(asc(categories.position), asc(categories.id))
 }
 
-export type AdminCategoryRow = Awaited<ReturnType<typeof getCategoriesWithCounts>>[number]
+export type AdminCategory = Awaited<ReturnType<typeof getCategoriesWithCounts>>[number]
 
 export async function getCategoryOptions() {
 	return await db

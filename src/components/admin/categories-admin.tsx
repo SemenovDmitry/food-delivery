@@ -24,7 +24,7 @@ import {
 } from '@/lib/actions/categories'
 import { plural } from '@/lib/format'
 import { type CategoryFormValues, categoryFormSchema } from '@/lib/schemas/category'
-import type { AdminCategoryRow } from '@/queries/categories'
+import type { AdminCategory } from '@/queries/categories'
 
 /**
  * Управление категориями (этап 5, Q17): DnD-сортировка (Q25, optimistic +
@@ -32,19 +32,19 @@ import type { AdminCategoryRow } from '@/queries/categories'
  * удаление с гвардом «в категории N товаров». Пагинации нет (Q27) —
  * reorder требует весь список на экране.
  */
-export function CategoriesAdmin({ categories }: { categories: AdminCategoryRow[] }) {
+export function CategoriesAdmin({ categories }: { categories: AdminCategory[] }) {
 	// список = проп с сервера (каждый action ревалидирует /admin/categories);
 	// снимок в useState не держим — после create/update он протухал бы до перезагрузки
 	const [isPending, startTransition] = useTransition()
 	const [optimistic, applyOrder] = useOptimistic(
 		categories,
-		(_current: AdminCategoryRow[], next: AdminCategoryRow[]) => next,
+		(_current: AdminCategory[], next: AdminCategory[]) => next,
 	)
-	const [editing, setEditing] = useState<AdminCategoryRow | null>(null)
+	const [editing, setEditing] = useState<AdminCategory | null>(null)
 	const [creating, setCreating] = useState(false)
-	const [deleting, setDeleting] = useState<AdminCategoryRow | null>(null)
+	const [deleting, setDeleting] = useState<AdminCategory | null>(null)
 
-	function handleReorder(next: AdminCategoryRow[]) {
+	function handleReorder(next: AdminCategory[]) {
 		startTransition(async () => {
 			applyOrder(next)
 			const result = await reorderCategories(next.map((item) => item.id))
@@ -154,7 +154,7 @@ function CategoryDialog({
 	onOpenChange,
 }: {
 	open: boolean
-	category: AdminCategoryRow | null
+	category: AdminCategory | null
 	onOpenChange: (open: boolean) => void
 }) {
 	const isEdit = category !== null

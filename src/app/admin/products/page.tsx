@@ -19,7 +19,7 @@ import {
 import { formatPrice } from '@/lib/format'
 import { type PerPage, productsListParamsSchema } from '@/lib/schemas/admin-list'
 import { toQueryString } from '@/lib/url'
-import { type AdminCategoryRow, getCategoriesWithCounts } from '@/queries/categories'
+import { type AdminCategory, getCategoriesWithCounts } from '@/queries/categories'
 import { getAdminProducts, getCategoryProducts } from '@/queries/products'
 
 export const metadata: Metadata = { title: 'Товары' }
@@ -82,7 +82,7 @@ function ProductsFilters({
 	category,
 	perPage,
 }: {
-	categories: AdminCategoryRow[]
+	categories: AdminCategory[]
 	category: number | null
 	perPage: PerPage
 }) {

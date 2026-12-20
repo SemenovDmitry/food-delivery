@@ -3,7 +3,7 @@ import { db } from '@/db'
 import { categories, products, setItems } from '@/db/schema'
 import type { ProductType } from '@/lib/constants'
 
-export type AdminProductRow = {
+export type AdminProduct = {
 	id: string
 	name: string
 	emoji: string
@@ -25,7 +25,7 @@ export async function getAdminProducts({
 	page: number
 	perPage: number
 }): Promise<{
-	rows: AdminProductRow[]
+	rows: AdminProduct[]
 	total: number
 }> {
 	const where = categoryId ? eq(products.categoryId, categoryId) : undefined
