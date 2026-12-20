@@ -1,31 +1,26 @@
 'use server'
 
-import { and, count, desc, eq, ne } from 'drizzle-orm'
 import { db } from '@/db'
-import { categories, products } from '@/db/schema'
 import { invalidateMenu, parseOrError, positiveIntOrError } from '@/lib/actions/kit'
 import { plural } from '@/lib/format'
 import { type CategoryFormValues, categoryFormSchema } from '@/lib/schemas/category'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+import {
+	categorySlugTaken,
+	deleteCategoryRow,
+	getLastCategoryPosition,
+	insertCategory,
+	setCategoryPosition,
+	updateCategoryRow,
+} from '@/queries/categories'
+import { getProductCountInCategory } from '@/queries/products'
 
 /**
  * CRUD категорий (этап 5, Q17). Все мутации инвалидируют кеш витрины —
  * invalidateMenu: тег menu — read-your-own-writes (§5.3/§5.29) — витрина и
  * sticky-навигация строятся из getFullMenu с этим тегом.
  */
-
-async function slugTaken(slug: string, excludeId?: number): Promise<boolean> {
-	const rows = await db
-		.select({ id: categories.id })
-		.from(categories)
-		.where(
-			excludeId
-				? and(eq(categories.slug, slug), ne(categories.id, excludeId))
-				: eq(categories.slug, slug),
-		)
-	return rows.length > 0
-}
 
 export async function createCategory(
 	values: CategoryFormValues,
@@ -34,21 +29,13 @@ export async function createCategory(
 
 	const parsed = parseOrError(categoryFormSchema, values, 'Проверьте поля формы')
 	if (parsed.data === null) return parsed
-	if (await slugTaken(parsed.data.slug)) {
+	if (await categorySlugTaken(parsed.data.slug)) {
 		return { data: null, error: 'Категория с таким slug уже есть' }
 	}
 
 	// позиция новой — в конец списка (Q26)
-	const [last] = await db
-		.select({ position: categories.position })
-		.from(categories)
-		.orderBy(desc(categories.position))
-		.limit(1)
-
-	const [created] = await db
-		.insert(categories)
-		.values({ ...parsed.data, position: (last?.position ?? -1) + 1 })
-		.returning({ id: categories.id })
+	const last = await getLastCategoryPosition()
+	const created = await insertCategory(db, { ...parsed.data, position: (last ?? -1) + 1 })
 
 	invalidateMenu('/admin/categories')
 	return { data: { id: created.id }, error: null }
@@ -64,11 +51,11 @@ export async function updateCategory(
 	if (idError) return { data: null, error: idError }
 	const parsed = parseOrError(categoryFormSchema, values, 'Проверьте поля формы')
 	if (parsed.data === null) return parsed
-	if (await slugTaken(parsed.data.slug, id)) {
+	if (await categorySlugTaken(parsed.data.slug, id)) {
 		return { data: null, error: 'Категория с таким slug уже есть' }
 	}
 
-	await db.update(categories).set(parsed.data).where(eq(categories.id, id))
+	await updateCategoryRow(db, id, parsed.data)
 
 	invalidateMenu('/admin/categories')
 	return { data: { id }, error: null }
@@ -94,7 +81,7 @@ export async function reorderCategories(
 
 	await db.transaction(async (tx) => {
 		for (const [position, id] of ids.entries()) {
-			await tx.update(categories).set({ position }).where(eq(categories.id, id))
+			await setCategoryPosition(tx, id, position)
 		}
 	})
 
@@ -109,10 +96,7 @@ export async function deleteCategory(id: number): Promise<ActionResult<{ deleted
 	const idError = positiveIntOrError(id, 'Категория не найдена')
 	if (idError) return { data: null, error: idError }
 
-	const [{ value: productCount }] = await db
-		.select({ value: count() })
-		.from(products)
-		.where(eq(products.categoryId, id))
+	const productCount = await getProductCountInCategory(id)
 	if (productCount > 0) {
 		return {
 			data: null,
@@ -120,7 +104,7 @@ export async function deleteCategory(id: number): Promise<ActionResult<{ deleted
 		}
 	}
 
-	await db.delete(categories).where(eq(categories.id, id))
+	await deleteCategoryRow(db, id)
 
 	invalidateMenu('/admin/categories')
 	return { data: { deleted: true }, error: null }

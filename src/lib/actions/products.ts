@@ -1,14 +1,26 @@
 'use server'
 
-import { count, desc, eq, inArray } from 'drizzle-orm'
 import { db } from '@/db'
-import { categories, products, setItems } from '@/db/schema'
 import { invalidateMenu, parseOrError, uuidOrError } from '@/lib/actions/kit'
 import { plural } from '@/lib/format'
 import { isUuid } from '@/lib/id'
 import { type ProductFormValues, productServerSchema } from '@/lib/schemas/product'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+import {
+	categoryExists,
+	deleteProductRow,
+	deleteSetItemsBySetId,
+	findProductImage,
+	getExistingProductIds,
+	getLastProductPositionInCategory,
+	getSetItemsCount,
+	insertProduct,
+	insertSetItems,
+	setProductIsActive,
+	setProductPosition,
+	updateProductRow,
+} from '@/queries/products'
 
 /**
  * CRUD товаров (этап 5, Q16/Q26). Мутации инвалидируют витрину —
@@ -21,22 +33,15 @@ async function validateReferences(
 	values: ProductFormValues,
 	selfId?: string,
 ): Promise<string | null> {
-	const [category] = await db
-		.select({ id: categories.id })
-		.from(categories)
-		.where(eq(categories.id, values.categoryId))
-	if (!category) return 'Категория не найдена'
+	if (!(await categoryExists(values.categoryId))) return 'Категория не найдена'
 
 	if (values.type === 'set' && values.components.length > 0) {
 		const ids = values.components.map((component) => component.productId)
 		if (selfId && ids.includes(selfId)) {
 			return 'Сет не может включать сам себя в состав'
 		}
-		const found = await db
-			.select({ id: products.id })
-			.from(products)
-			.where(inArray(products.id, [...new Set(ids)]))
-		if (found.length !== new Set(ids).size) return 'Некоторые товары состава не найдены'
+		const existing = await getExistingProductIds([...new Set(ids)])
+		if (existing.length !== new Set(ids).size) return 'Некоторые товары состава не найдены'
 	}
 	return null
 }
@@ -56,30 +61,23 @@ export async function createProduct(
 	if (refError) return { data: null, error: refError }
 
 	// новый товар — в конец своей категории (Q26)
-	const [last] = await db
-		.select({ position: products.position })
-		.from(products)
-		.where(eq(products.categoryId, data.categoryId))
-		.orderBy(desc(products.position))
-		.limit(1)
+	const last = await getLastProductPositionInCategory(data.categoryId)
 
 	const id = await db.transaction(async (tx) => {
-		const [created] = await tx
-			.insert(products)
-			.values({
-				categoryId: data.categoryId,
-				name: data.name,
-				description: data.description || null,
-				price: data.priceRubles,
-				type: data.type,
-				emoji: data.emoji,
-				isActive: data.isActive,
-				position: (last?.position ?? -1) + 1,
-			})
-			.returning({ id: products.id })
+		const created = await insertProduct(tx, {
+			categoryId: data.categoryId,
+			name: data.name,
+			description: data.description || null,
+			price: data.priceRubles,
+			type: data.type,
+			emoji: data.emoji,
+			isActive: data.isActive,
+			position: (last ?? -1) + 1,
+		})
 
 		if (data.type === 'set' && data.components.length > 0) {
-			await tx.insert(setItems).values(
+			await insertSetItems(
+				tx,
 				data.components.map((component) => ({
 					setId: created.id,
 					productId: component.productId,
@@ -108,25 +106,23 @@ export async function updateProduct(
 	if (refError) return { data: null, error: refError }
 
 	await db.transaction(async (tx) => {
-		await tx
-			.update(products)
-			.set({
-				categoryId: data.categoryId,
-				name: data.name,
-				description: data.description || null,
-				price: data.priceRubles,
-				type: data.type,
-				emoji: data.emoji,
-				isActive: data.isActive,
-				updatedAt: new Date(),
-				// position не трогаем: порядок меняет только DnD (Q26)
-			})
-			.where(eq(products.id, id))
+		await updateProductRow(tx, id, {
+			categoryId: data.categoryId,
+			name: data.name,
+			description: data.description || null,
+			price: data.priceRubles,
+			type: data.type,
+			emoji: data.emoji,
+			isActive: data.isActive,
+			updatedAt: new Date(),
+			// position не трогаем: порядок меняет только DnD (Q26)
+		})
 
 		// состав пересоздаётся (паттерн сидера): уход из set — состав пустеет
-		await tx.delete(setItems).where(eq(setItems.setId, id))
+		await deleteSetItemsBySetId(tx, id)
 		if (data.type === 'set' && data.components.length > 0) {
-			await tx.insert(setItems).values(
+			await insertSetItems(
+				tx,
 				data.components.map((component) => ({
 					setId: id,
 					productId: component.productId,
@@ -152,10 +148,10 @@ export async function setProductActive(
 
 	const idError = uuidOrError(id, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
-	const [found] = await db.select({ id: products.id }).from(products).where(eq(products.id, id))
-	if (!found) return { data: null, error: 'Товар не найден' }
+	const product = await findProductImage(id)
+	if (!product) return { data: null, error: 'Товар не найден' }
 
-	await db.update(products).set({ isActive, updatedAt: new Date() }).where(eq(products.id, id))
+	await setProductIsActive(db, id, isActive)
 
 	invalidateMenu('/admin/products')
 	return { data: { isActive }, error: null }
@@ -172,10 +168,7 @@ export async function deleteProduct(id: string): Promise<ActionResult<{ deleted:
 	const idError = uuidOrError(id, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
 
-	const [{ value: setCount }] = await db
-		.select({ value: count() })
-		.from(setItems)
-		.where(eq(setItems.productId, id))
+	const setCount = await getSetItemsCount(id)
 	if (setCount > 0) {
 		return {
 			data: null,
@@ -183,7 +176,7 @@ export async function deleteProduct(id: string): Promise<ActionResult<{ deleted:
 		}
 	}
 
-	await db.delete(products).where(eq(products.id, id))
+	await deleteProductRow(db, id)
 
 	invalidateMenu('/admin/products')
 	return { data: { deleted: true }, error: null }
@@ -205,7 +198,7 @@ export async function reorderProducts(
 
 	await db.transaction(async (tx) => {
 		for (const [position, id] of ids.entries()) {
-			await tx.update(products).set({ position, updatedAt: new Date() }).where(eq(products.id, id))
+			await setProductPosition(tx, id, position)
 		}
 	})
 

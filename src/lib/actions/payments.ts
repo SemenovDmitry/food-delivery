@@ -1,11 +1,10 @@
 'use server'
 
-import { and, eq, ne } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
-import { paymentMethods } from '@/db/schema'
 import { requireAdminOnly } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+import { findPaymentMethodByCode, togglePaymentMethodActive } from '@/queries/payments'
 
 export async function setPaymentMethodActive(
 	code: string,
@@ -16,15 +15,11 @@ export async function setPaymentMethodActive(
 	const normalized = code.trim()
 	if (!normalized) return { data: null, error: 'Способ не найден' }
 
-	const [target] = await db.select().from(paymentMethods).where(eq(paymentMethods.code, normalized))
+	const target = await findPaymentMethodByCode(normalized)
 	if (!target) return { data: null, error: 'Способ не найден' }
 
-	const updated = await db
-		.update(paymentMethods)
-		.set({ isActive })
-		.where(and(eq(paymentMethods.code, normalized), ne(paymentMethods.isActive, isActive)))
-		.returning({ code: paymentMethods.code })
-	if (updated.length === 0) {
+	const updated = await togglePaymentMethodActive(db, normalized, isActive)
+	if (updated === 0) {
 		// гонка: тумблер уже в целевом состоянии — идемпотентный успех
 		return { data: { code: normalized, isActive }, error: null }
 	}

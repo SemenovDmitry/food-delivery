@@ -2,14 +2,13 @@
 
 import { createHash } from 'node:crypto'
 import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
-import { eq } from 'drizzle-orm'
 import sharp from 'sharp'
 import { db } from '@/db'
-import { products } from '@/db/schema'
 import { invalidateMenu, uuidOrError } from '@/lib/actions/kit'
 import { imageUrlFor, S3_BUCKET, s3Client } from '@/lib/s3'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+import { clearProductImage, findProductImage, setProductImageUrl } from '@/queries/products'
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -28,10 +27,7 @@ export async function uploadProductImage(
 
 	const idError = uuidOrError(productId, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
-	const [product] = await db
-		.select({ id: products.id, imageUrl: products.imageUrl })
-		.from(products)
-		.where(eq(products.id, productId))
+	const product = await findProductImage(productId)
 	if (!product) return { data: null, error: 'Товар не найден' }
 
 	const file = formData.get('file')
@@ -60,10 +56,7 @@ export async function uploadProductImage(
 		}),
 	)
 
-	await db
-		.update(products)
-		.set({ imageUrl: key, updatedAt: new Date() })
-		.where(eq(products.id, productId))
+	await setProductImageUrl(db, productId, key)
 
 	// прежний объект больше не нужен — ключ сменился
 	const oldKey = product.imageUrl
@@ -87,16 +80,10 @@ export async function removeProductImage(
 
 	const idError = uuidOrError(productId, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
-	const [product] = await db
-		.select({ imageUrl: products.imageUrl })
-		.from(products)
-		.where(eq(products.id, productId))
+	const product = await findProductImage(productId)
 	if (!product) return { data: null, error: 'Товар не найден' }
 
-	await db
-		.update(products)
-		.set({ imageUrl: null, updatedAt: new Date() })
-		.where(eq(products.id, productId))
+	await clearProductImage(db, productId)
 
 	if (product.imageUrl) {
 		try {

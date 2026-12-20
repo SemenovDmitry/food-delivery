@@ -61,6 +61,24 @@ export async function setUserEmail(tx: DbExecutor, userId: string, email: string
 	await tx.update(user).set({ email, updatedAt: new Date() }).where(eq(user.id, userId))
 }
 
+/** Бан/разбан (этап 5, Q14): bannedAt = now | null */
+export async function setUserBanned(
+	tx: DbExecutor,
+	userId: string,
+	bannedAt: Date | null,
+): Promise<void> {
+	await tx.update(user).set({ bannedAt, updatedAt: new Date() }).where(eq(user.id, userId))
+}
+
+/** Архив/восстановление (Q24): deletedAt = now | null (soft delete) */
+export async function setUserDeleted(
+	tx: DbExecutor,
+	userId: string,
+	deletedAt: Date | null,
+): Promise<void> {
+	await tx.update(user).set({ deletedAt, updatedAt: new Date() }).where(eq(user.id, userId))
+}
+
 /**
  * Список пользователей для /admin/users (этап 5, Q12/Q24): по умолчанию видны
  * активные (deleted_at IS NULL), archived=1 — только архив; поиск ?q= — ilike

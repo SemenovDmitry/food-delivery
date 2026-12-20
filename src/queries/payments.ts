@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, notInArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, lt, ne, notInArray } from 'drizzle-orm'
 import { type DbExecutor, db } from '@/db'
 import type { Order, Payment, PaymentMethod } from '@/db/schema'
 import { orders, paymentMethods, payments } from '@/db/schema'
@@ -91,6 +91,29 @@ export async function findPaymentForRefund(
 		.from(payments)
 		.where(eq(payments.orderId, orderId))
 	return payment ?? null
+}
+
+/** Способ оплаты по коду (страница админки тумблерит по code) */
+export async function findPaymentMethodByCode(code: string): Promise<PaymentMethod | null> {
+	const [found] = await db.select().from(paymentMethods).where(eq(paymentMethods.code, code))
+	return found ?? null
+}
+
+/**
+ * Тумблер способа оплаты: WHERE isActive <> target — повторный клик по уже
+ * выставленному тумблеру ничего не пишет (0 строк = идемпотентный успех).
+ */
+export async function togglePaymentMethodActive(
+	tx: DbExecutor,
+	code: string,
+	isActive: boolean,
+): Promise<number> {
+	const rows = await tx
+		.update(paymentMethods)
+		.set({ isActive })
+		.where(and(eq(paymentMethods.code, code), ne(paymentMethods.isActive, isActive)))
+		.returning({ code: paymentMethods.code })
+	return rows.length
 }
 
 // ─── Записи (RG-conditional UPDATE: гонка webhook'а/отмены гасится WHERE) ────
