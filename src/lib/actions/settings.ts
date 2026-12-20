@@ -2,7 +2,6 @@
 
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
-import { settings } from '@/db/schema'
 import { parseOrError } from '@/lib/actions/kit'
 import {
 	type DeliverySettingsFormValues,
@@ -10,6 +9,7 @@ import {
 } from '@/lib/schemas/settings'
 import { requireAdminOnly } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+import { upsertSetting } from '@/queries/settings'
 
 export async function saveDeliverySettings(
 	values: DeliverySettingsFormValues,
@@ -25,13 +25,7 @@ export async function saveDeliverySettings(
 			{ key: 'free_delivery_threshold', value: String(parsed.data.freeDeliveryThresholdRubles) },
 		]
 		for (const entry of upserts) {
-			await tx
-				.insert(settings)
-				.values({ ...entry, updatedAt: new Date() })
-				.onConflictDoUpdate({
-					target: settings.key,
-					set: { value: entry.value, updatedAt: new Date() },
-				})
+			await upsertSetting(tx, entry)
 		}
 	})
 

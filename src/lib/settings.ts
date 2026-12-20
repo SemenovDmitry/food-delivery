@@ -1,10 +1,8 @@
 import 'server-only'
 
-import { inArray } from 'drizzle-orm'
-import { db } from '@/db'
-import { settings } from '@/db/schema'
 import { DELIVERY_FEE, FREE_DELIVERY_THRESHOLD } from '@/lib/constants'
 import type { DeliverySettings } from '@/lib/delivery'
+import { getSettingsByKeys } from '@/queries/settings'
 
 const DELIVERY_KEYS = ['delivery_fee', 'free_delivery_threshold'] as const
 
@@ -15,10 +13,7 @@ const DELIVERY_KEYS = ['delivery_fee', 'free_delivery_threshold'] as const
  * добавит админ-форму — источник значений меняется здесь, callers нет.
  */
 export async function getDeliverySettings(): Promise<DeliverySettings> {
-	const rows = await db
-		.select()
-		.from(settings)
-		.where(inArray(settings.key, [...DELIVERY_KEYS]))
+	const rows = await getSettingsByKeys(DELIVERY_KEYS)
 
 	const byKey = new Map(rows.map((row) => [row.key, Number(row.value)]))
 	const fee = byKey.get('delivery_fee')
