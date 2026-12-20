@@ -2,15 +2,7 @@ import { asc, count, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { categories, products } from '@/db/schema'
 
-export type AdminCategoryRow = {
-	id: number
-	slug: string
-	name: string
-	position: number
-	productCount: number
-}
-
-export async function getCategoriesWithCounts(): Promise<AdminCategoryRow[]> {
+export async function getCategoriesWithCounts() {
 	return await db
 		.select({
 			id: categories.id,
@@ -24,6 +16,8 @@ export async function getCategoriesWithCounts(): Promise<AdminCategoryRow[]> {
 		.groupBy(categories.id)
 		.orderBy(asc(categories.position), asc(categories.id))
 }
+
+export type AdminCategoryRow = Awaited<ReturnType<typeof getCategoriesWithCounts>>[number]
 
 export async function getCategoryOptions() {
 	return await db
