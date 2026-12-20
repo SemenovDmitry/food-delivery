@@ -1,10 +1,9 @@
 import { HeadBucketCommand } from '@aws-sdk/client-s3'
-import { sql } from 'drizzle-orm'
 import { connection } from 'next/server'
-import { db } from '@/db'
 import { logger } from '@/lib/logger'
 import { getRequestId } from '@/lib/request-id'
 import { S3_BUCKET, s3Client } from '@/lib/s3'
+import { pingDatabase } from '@/queries/health'
 
 /**
  * GET /api/health (этап 11, Q4/GLOSSARY): проверка живости инфраструктуры —
@@ -50,7 +49,7 @@ async function checkDb(): Promise<void> {
 	// Promise.race (спека Q4: «обе проверки под таймаутом 2 с»; «висящий»
 	// SELECT дорабатывает в фоне, health его не ждёт)
 	await Promise.race([
-		db.execute(sql`SELECT 1`),
+		pingDatabase(),
 		new Promise<never>((_, reject) => {
 			const timer = setTimeout(
 				() => reject(new Error(`нет ответа за ${CHECK_TIMEOUT_MS} мс`)),
