@@ -6,9 +6,9 @@ import type { CartLine, CartLineData, CartPromoData, DeliverySettingsData } from
 import { formatPrice } from '@/lib/format'
 import { promoStateReason } from '@/lib/promo'
 import { getDeliverySettings } from '@/lib/settings'
-import { getCartLines } from '@/queries/carts'
-import { getCategoryOptions } from '@/queries/categories'
-import { getActivePromotions, getPromotionById } from '@/queries/promotions'
+import { cartRepository } from '@/queries/carts'
+import { categoryRepository } from '@/queries/categories'
+import { promotionRepository } from '@/queries/promotions'
 
 export type CartViewData = {
 	lines: CartLineData[]
@@ -57,12 +57,12 @@ function toPromoData(
 
 export async function loadCartViewData(): Promise<CartViewData | null> {
 	const cart = await findCurrentCart()
-	const lines = cart ? await getCartLines(cart.id) : []
+	const lines = cart ? await cartRepository.listLines(cart.id) : []
 	if (!cart || lines.length === 0) return null
 
-	const promoRow = cart.promoId ? await getPromotionById(cart.promoId) : null
-	const available = (await getActivePromotions()).filter((promo) => promo.code !== null)
-	const categoryRows = await getCategoryOptions()
+	const promoRow = cart.promoId ? await promotionRepository.find(cart.promoId) : null
+	const available = (await promotionRepository.listActive()).filter((promo) => promo.code !== null)
+	const categoryRows = await categoryRepository.listOptions()
 	const categoryNames = new Map(categoryRows.map((row) => [row.id, row.name]))
 
 	return {

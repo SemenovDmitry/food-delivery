@@ -24,7 +24,7 @@ import {
 	type PerPage,
 } from '@/lib/schemas/admin-list'
 import { toQueryString } from '@/lib/url'
-import { getAdminOrders } from '@/queries/orders'
+import { orderRepository } from '@/queries/orders'
 
 export const metadata: Metadata = { title: 'Заказы' }
 
@@ -104,7 +104,7 @@ async function OrdersTable({
 	page: number
 	perPage: PerPage
 }) {
-	const { rows, total } = await getAdminOrders({ filter: status, page, perPage })
+	const { rows, total } = await orderRepository.listAdmin({ filter: status, page, perPage })
 
 	const totalPages = Math.max(1, Math.ceil(total / perPage))
 	const currentPage = Math.min(page, totalPages)

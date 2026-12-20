@@ -8,16 +8,8 @@ import { CART_COOKIE } from '@/lib/cart'
 import { authPhoneSchema, linkEmailSchema } from '@/lib/schemas/auth'
 import { getSession } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import {
-	adoptCart,
-	bumpCartItem,
-	deleteCart,
-	findCartById,
-	findCartByUserId,
-	getCartLines,
-	setCartPromo,
-} from '@/queries/carts'
-import { findUserByPhone, findUserIdByEmail, setUserEmail } from '@/queries/users'
+import { cartRepository } from '@/queries/carts'
+import { userRepository } from '@/queries/users'
 
 /**
  * SMS-OTP через better-auth (server-to-server). Проверки существования номера —
@@ -38,7 +30,7 @@ export async function sendLoginOtp(phoneRaw: string): Promise<ActionResult<null>
 	const parsed = parseOrError(authPhoneSchema, phoneRaw, 'Введите корректный телефон')
 	if (parsed.data === null) return parsed
 
-	const found = await findUserByPhone(parsed.data)
+	const found = await userRepository.findByPhone(parsed.data)
 	if (!found) return { data: null, error: 'Номер не зарегистрирован — зарегистрируйтесь' }
 	// бан/архив (этап 5, Q14/Q24): SMS не уходит, до better-auth не доходит
 	if (found.deletedAt) return { data: null, error: 'Аккаунт удалён' }
@@ -52,7 +44,7 @@ export async function sendRegisterOtp(phoneRaw: string): Promise<ActionResult<nu
 	const parsed = parseOrError(authPhoneSchema, phoneRaw, 'Введите корректный телефон')
 	if (parsed.data === null) return parsed
 
-	const found = await findUserByPhone(parsed.data)
+	const found = await userRepository.findByPhone(parsed.data)
 	if (found) return { data: null, error: 'Этот номер уже зарегистрирован — войдите' }
 
 	return sendPhoneOtp(parsed.data)
@@ -74,12 +66,12 @@ export async function linkEmail(emailRaw: string): Promise<ActionResult<{ email:
 	if (session.user.emailVerified) return { data: null, error: 'Email уже привязан' }
 
 	// повторная привязка своего же email допустима (возобновление потока — новый код)
-	const taken = await findUserIdByEmail(email)
+	const taken = await userRepository.findIdByEmail(email)
 	if (taken && taken !== session.user.id) {
 		return { data: null, error: 'Этот email уже используется' }
 	}
 
-	await setUserEmail(db, session.user.id, email)
+	await userRepository.setEmail(db, session.user.id, email)
 
 	try {
 		await auth.api.sendVerificationOTP({ body: { email, type: 'email-verification' } })
@@ -102,14 +94,14 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 	const guestCartId = cookieStore.get(CART_COOKIE)?.value
 	if (!guestCartId) return { data: null, error: null }
 
-	const guestCart = await findCartById(guestCartId)
+	const guestCart = await cartRepository.findById(guestCartId)
 	if (!guestCart) {
 		// протухшая cookie — снимаем, корзины нет
 		cookieStore.delete(CART_COOKIE)
 		return { data: null, error: null }
 	}
 
-	const userCart = await findCartByUserId(session.user.id)
+	const userCart = await cartRepository.findByUserId(session.user.id)
 
 	if (userCart && userCart.id === guestCart.id) {
 		// корзина уже одна (повторный вход) — cookie лишняя
@@ -119,25 +111,25 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 
 	if (!userCart) {
 		// у юзера корзины нет — усыновление гостевой
-		await adoptCart(db, guestCart.id, session.user.id)
+		await cartRepository.adopt(db, guestCart.id, session.user.id)
 		cookieStore.delete(CART_COOKIE)
 		invalidateShop()
 		return { data: null, error: null }
 	}
 
-	const guestItems = await getCartLines(guestCart.id)
+	const guestItems = await cartRepository.listLines(guestCart.id)
 
-	// слияние в транзакции (§5.10): qty суммируются с капом (bumpCartItem —
+	// слияние в транзакции (§5.10): qty суммируются с капом (cartRepository.bump —
 	// одна точка, этап 17), промо юзера иначе гостя
 	await db.transaction(async (tx) => {
 		for (const line of guestItems) {
-			await bumpCartItem(tx, userCart.id, line.product.id, line.qty)
+			await cartRepository.bump(tx, userCart.id, line.product.id, line.qty)
 		}
 
-		await setCartPromo(tx, userCart.id, userCart.promoId ?? guestCart.promoId)
+		await cartRepository.setPromo(tx, userCart.id, userCart.promoId ?? guestCart.promoId)
 
 		// гостевая корзина целиком — позиции уйдут по onDelete: cascade
-		await deleteCart(tx, guestCart.id)
+		await cartRepository.delete(tx, guestCart.id)
 	})
 
 	cookieStore.delete(CART_COOKIE)

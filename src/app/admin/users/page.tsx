@@ -9,7 +9,7 @@ import { UsersTable } from '@/components/admin/users-table'
 import { type PerPage, usersListParamsSchema } from '@/lib/schemas/admin-list'
 import { requireAdmin } from '@/lib/session'
 import { toQueryString } from '@/lib/url'
-import { getUsersList } from '@/queries/users'
+import { userRepository } from '@/queries/users'
 
 export const metadata: Metadata = { title: 'Пользователи' }
 
@@ -81,7 +81,7 @@ async function UsersList({
 	archived: boolean
 	currentUserId: string
 }) {
-	const { rows, total } = await getUsersList({ q, page, perPage, archived })
+	const { rows, total } = await userRepository.listAdmin({ q, page, perPage, archived })
 
 	const totalPages = Math.max(1, Math.ceil(total / perPage))
 	const currentPage = Math.min(page, totalPages)

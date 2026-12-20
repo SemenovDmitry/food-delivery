@@ -5,13 +5,7 @@ import { invalidatePromos, parseOrError, uuidOrError } from '@/lib/actions/kit'
 import { type PromotionFormValues, promotionServerSchema } from '@/lib/schemas/promotion'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import {
-	deletePromotionRow,
-	insertPromotion,
-	promotionCodeTaken,
-	setPromotionIsActive,
-	updatePromotionRow,
-} from '@/queries/promotions'
+import { promotionRepository } from '@/queries/promotions'
 
 /**
  * CRUD акций (этап 5, Q9): удаление разрешено — FK orders.promoId/carts.promoId
@@ -30,9 +24,10 @@ export async function createPromotion(
 
 	const { error, data } = parsedOrError(values)
 	if (!data) return { data: null, error }
-	if (await promotionCodeTaken(data.code)) return { data: null, error: 'Промокод уже занят' }
+	if (await promotionRepository.codeTaken(data.code))
+		return { data: null, error: 'Промокод уже занят' }
 
-	const created = await insertPromotion(db, data)
+	const created = await promotionRepository.create(db, data)
 
 	invalidatePromos()
 	return { data: { id: created.id }, error: null }
@@ -48,9 +43,10 @@ export async function updatePromotion(
 	if (idError) return { data: null, error: idError }
 	const { error, data } = parsedOrError(values)
 	if (!data) return { data: null, error }
-	if (await promotionCodeTaken(data.code, id)) return { data: null, error: 'Промокод уже занят' }
+	if (await promotionRepository.codeTaken(data.code, id))
+		return { data: null, error: 'Промокод уже занят' }
 
-	await updatePromotionRow(db, id, data)
+	await promotionRepository.update(db, id, data)
 
 	invalidatePromos()
 	return { data: { id }, error: null }
@@ -64,7 +60,7 @@ export async function setPromotionActive(
 
 	const idError = uuidOrError(id, 'Акция не найдена')
 	if (idError) return { data: null, error: idError }
-	await setPromotionIsActive(db, id, isActive)
+	await promotionRepository.setActive(db, id, isActive)
 
 	invalidatePromos()
 	return { data: { isActive }, error: null }
@@ -75,7 +71,7 @@ export async function deletePromotion(id: string): Promise<ActionResult<{ delete
 
 	const idError = uuidOrError(id, 'Акция не найдена')
 	if (idError) return { data: null, error: idError }
-	await deletePromotionRow(db, id)
+	await promotionRepository.delete(db, id)
 
 	invalidatePromos()
 	return { data: { deleted: true }, error: null }

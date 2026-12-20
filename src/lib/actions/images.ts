@@ -8,7 +8,7 @@ import { invalidateMenu, uuidOrError } from '@/lib/actions/kit'
 import { imageUrlFor, S3_BUCKET, s3Client } from '@/lib/s3'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import { clearProductImage, findProductImage, setProductImageUrl } from '@/queries/products'
+import { productRepository } from '@/queries/products'
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const
@@ -27,7 +27,7 @@ export async function uploadProductImage(
 
 	const idError = uuidOrError(productId, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
-	const product = await findProductImage(productId)
+	const product = await productRepository.findImage(productId)
 	if (!product) return { data: null, error: 'Товар не найден' }
 
 	const file = formData.get('file')
@@ -56,7 +56,7 @@ export async function uploadProductImage(
 		}),
 	)
 
-	await setProductImageUrl(db, productId, key)
+	await productRepository.setImage(db, productId, key)
 
 	// прежний объект больше не нужен — ключ сменился
 	const oldKey = product.imageUrl
@@ -80,10 +80,10 @@ export async function removeProductImage(
 
 	const idError = uuidOrError(productId, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
-	const product = await findProductImage(productId)
+	const product = await productRepository.findImage(productId)
 	if (!product) return { data: null, error: 'Товар не найден' }
 
-	await clearProductImage(db, productId)
+	await productRepository.setImage(db, productId, null)
 
 	if (product.imageUrl) {
 		try {

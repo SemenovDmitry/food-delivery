@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatPrice } from '@/lib/format'
 import { isUuid } from '@/lib/id'
 import { getSession } from '@/lib/session'
-import { getOrderById } from '@/queries/orders'
+import { orderRepository } from '@/queries/orders'
 
 import { CopyLinkButton } from './components/copy-link-button'
 import { RepeatOrderButton } from './components/repeat-order-button'
@@ -18,7 +18,7 @@ export async function OrderSection({ params }: { params: Promise<{ id: string }>
 
 	if (!isUuid(id)) notFound()
 
-	const details = await getOrderById(id)
+	const details = await orderRepository.findById(id)
 	if (!details) notFound()
 
 	const { order, items, promo } = details

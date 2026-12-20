@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { OrderPaymentStatus, OrderStatus } from '@/db/schema'
 import { isUuid } from '@/lib/id'
-import { getOrderById } from '@/queries/orders'
+import { orderRepository } from '@/queries/orders'
 
 /**
  * GET /api/orders/[id] (этап 4): минимальный статус заказа для поллинга трекинга —
@@ -30,7 +30,7 @@ export async function GET(
 	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(id)) return new Response(null, { status: 404 })
 
-	const details = await getOrderById(id)
+	const details = await orderRepository.findById(id)
 	if (!details) return new Response(null, { status: 404 })
 
 	const body = JSON.stringify({

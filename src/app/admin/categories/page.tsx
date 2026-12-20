@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { CategoriesAdmin } from '@/components/admin/categories-admin'
-import { getCategoriesWithCounts } from '@/queries/categories'
+import { categoryRepository } from '@/queries/categories'
 
 export const metadata: Metadata = { title: 'Категории' }
 
@@ -16,7 +16,7 @@ export default function AdminCategoriesPage() {
 
 async function CategoriesContent() {
 	await connection()
-	const rows = await getCategoriesWithCounts()
+	const rows = await categoryRepository.listWithCounts()
 
 	return (
 		<div className='space-y-4'>

@@ -1,11 +1,7 @@
 import { db } from '@/db'
 import { logger } from '@/lib/logger'
 import { getChannelProvider, type NotificationPayload } from '@/lib/notifications/providers'
-import {
-	getPendingNotifications,
-	markNotificationFailed,
-	markNotificationSent,
-} from '@/queries/notifications'
+import { notificationRepository } from '@/queries/notifications'
 
 const log = logger.child({ component: 'flusher' })
 
@@ -23,7 +19,7 @@ const FLUSH_INTERVAL_MS = 30_000
 const BATCH_SIZE = 20
 
 export async function flushOnce(): Promise<{ sent: number; failed: number }> {
-	const pending = await getPendingNotifications(BATCH_SIZE)
+	const pending = await notificationRepository.listPending(BATCH_SIZE)
 
 	let sent = 0
 	let failed = 0
@@ -33,7 +29,7 @@ export async function flushOnce(): Promise<{ sent: number; failed: number }> {
 			const provider = getChannelProvider(row.channel)
 			// jsonb приходит unknown — шов валидации полей внутри провайдера (readString)
 			await provider.send(row.payload as NotificationPayload)
-			await markNotificationSent(db, row.id)
+			await notificationRepository.markSent(db, row.id)
 			sent += 1
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error)
@@ -41,7 +37,7 @@ export async function flushOnce(): Promise<{ sent: number; failed: number }> {
 				{ err: error, notificationId: row.id, channel: row.channel, event: row.event },
 				`аутбокс: ${row.channel}/${row.event} → failed: ${message}`,
 			)
-			await markNotificationFailed(db, row.id, message)
+			await notificationRepository.markFailed(db, row.id, message)
 			failed += 1
 		}
 	}

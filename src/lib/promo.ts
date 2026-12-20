@@ -18,7 +18,7 @@ export function isPromoInWindow(promo: Promotion, now: Date): boolean {
 	return started && notEnded
 }
 
-/** Витринный фильтр окна — общий для getActivePromotions (RSC) и GET /api/promotions */
+/** Витринный фильтр окна — общий для promotionRepository.listActive (RSC) и GET /api/promotions */
 export function filterPromosInWindow(promos: Promotion[], now: Date): Promotion[] {
 	return promos.filter((p) => isPromoInWindow(p, now))
 }

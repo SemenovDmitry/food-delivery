@@ -1,9 +1,9 @@
 import { PromoCard } from '@/components/shop/promo-card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getActivePromotions } from '@/queries/promotions'
+import { promotionRepository } from '@/queries/promotions'
 
 export async function PromoSection() {
-	const promos = await getActivePromotions()
+	const promos = await promotionRepository.listActive()
 
 	if (promos.length === 0) {
 		return null

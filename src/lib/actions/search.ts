@@ -1,7 +1,7 @@
 'use server'
 
 import type { ActionResult } from '@/lib/types'
-import { getFullMenu } from '@/queries/menu'
+import { menuRepository } from '@/queries/menu'
 
 export type SearchProduct = {
 	id: string
@@ -12,7 +12,7 @@ export type SearchProduct = {
 }
 
 export async function getMenuForSearch(): Promise<ActionResult<SearchProduct[]>> {
-	const menu = await getFullMenu()
+	const menu = await menuRepository.listAll()
 	return {
 		data: menu.flatMap((cat) =>
 			cat.products.map((p) => ({

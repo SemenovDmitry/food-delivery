@@ -7,7 +7,7 @@ import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
 import { getRequestId } from '@/lib/request-id'
 import { getSession } from '@/lib/session'
-import { getThreadHistory, markThreadRead, toBroadcastMessage } from '@/queries/chat'
+import { chatRepository, toBroadcastMessage } from '@/queries/chat'
 
 const log = logger.child({ component: 'chat' })
 
@@ -40,8 +40,8 @@ export async function POST(): Promise<Response> {
 			})
 		}
 
-		await markThreadRead(thread.id, 'customer')
-		const history = await getThreadHistory(thread.id)
+		await chatRepository.markRead(thread.id, 'customer')
+		const history = await chatRepository.listHistory(thread.id)
 
 		return Response.json(
 			{ threadId: thread.id, messages: history.map(toBroadcastMessage) },

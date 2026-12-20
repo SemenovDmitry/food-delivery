@@ -3,7 +3,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 
 import { ChatConsole } from '@/components/admin/chat-console'
-import { getOperatorThreads } from '@/queries/chat'
+import { chatRepository } from '@/queries/chat'
 
 export const metadata: Metadata = { title: 'Чаты' }
 
@@ -26,7 +26,7 @@ export default function AdminChatsPage() {
 
 async function ChatsSection() {
 	await connection()
-	const threads = await getOperatorThreads()
+	const threads = await chatRepository.listForOperator()
 	return (
 		<ChatConsole
 			initialThreads={threads.map((thread) => ({

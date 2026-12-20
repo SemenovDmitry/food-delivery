@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { PromotionForm } from '@/components/admin/promotion-form'
-import { getCategoryOptions } from '@/queries/categories'
+import { categoryRepository } from '@/queries/categories'
 
 export const metadata: Metadata = { title: 'Новая акция' }
 
@@ -16,7 +16,7 @@ export default function AdminPromotionNewPage() {
 
 async function PromotionNewContent() {
 	await connection()
-	const categoryOptions = await getCategoryOptions()
+	const categoryOptions = await categoryRepository.listOptions()
 
 	return (
 		<div className='space-y-4'>

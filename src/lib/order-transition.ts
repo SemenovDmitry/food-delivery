@@ -14,20 +14,9 @@ import {
 } from '@/lib/order-timeline'
 import { getPaymentProvider } from '@/lib/payments'
 import type { ActionResult } from '@/lib/types'
-import { insertNotification } from '@/queries/notifications'
-import {
-	cancelOrderRow,
-	getOrderForCancel,
-	getOrderForTransition,
-	insertOrderStatusEvent,
-	transitionOrderRow,
-} from '@/queries/orders'
-import {
-	findPaymentForRefund,
-	markOrderRefunded,
-	markPaymentRefunding,
-	markRefundCompleted,
-} from '@/queries/payments'
+import { notificationRepository } from '@/queries/notifications'
+import { orderRepository } from '@/queries/orders'
+import { paymentRepository } from '@/queries/payments'
 
 const log = logger.child({ component: 'order-transition' })
 
@@ -87,7 +76,7 @@ export async function transitionOrderStatus(
 		return { data: { status: next }, error: null }
 	}
 
-	const order = await getOrderForTransition(orderId)
+	const order = await orderRepository.findForTransition(orderId)
 	if (!order) return { data: null, error: 'Заказ не найден' }
 	if (!isOrderStatus(order.status)) return { data: null, error: 'Заказ в недопустимом статусе' }
 
@@ -112,15 +101,21 @@ export async function transitionOrderStatus(
 		(next === 'delivered' || next === 'picked_up')
 
 	const updated = await db.transaction(async (tx) => {
-		const applied = await transitionOrderRow(tx, orderId, order.status, next, collectOnReceipt)
+		const applied = await orderRepository.transition(
+			tx,
+			orderId,
+			order.status,
+			next,
+			collectOnReceipt,
+		)
 		if (!applied) return false // гонка: статус ушёл вперёд между select и update
 
-		await insertOrderStatusEvent(tx, orderId, next)
+		await orderRepository.createStatusEvent(tx, orderId, next)
 
 		// SMS «заказ готов» — аутбокс в той же транзакции, что и событие (§5.16):
 		// откатится вместе со статусом, дубли не рождаются (ready проходится один раз)
 		if (next === 'ready') {
-			await insertNotification(tx, {
+			await notificationRepository.create(tx, {
 				channel: 'sms',
 				event: 'order.ready',
 				payload: {
@@ -153,7 +148,7 @@ export async function cancelOrderCore(
 	const raceError = opts?.raceError ?? 'Статус уже изменён — обновите страницу'
 	if (!isUuid(orderId)) return { data: null, error: 'Заказ не найден' }
 
-	const order = await getOrderForCancel(orderId)
+	const order = await orderRepository.findForCancel(orderId)
 	if (!order) return { data: null, error: 'Заказ не найден' }
 	if (!isOrderStatus(order.status)) return { data: null, error: 'Заказ в недопустимом статусе' }
 
@@ -165,7 +160,7 @@ export async function cancelOrderCore(
 	const targetStatuses = [...cancellableFor(cancelledBy)]
 
 	if (path.data === 'refund') {
-		const payment = await findPaymentForRefund(orderId)
+		const payment = await paymentRepository.findForRefund(orderId)
 		if (!payment?.externalId) {
 			return { data: null, error: 'Платёж не найден — возврат невозможен' }
 		}
@@ -175,12 +170,12 @@ export async function cancelOrderCore(
 		}
 
 		const cancelled = await db.transaction(async (tx) => {
-			const applied = await cancelOrderRow(tx, orderId, targetStatuses, nextStatus, {
+			const applied = await orderRepository.cancel(tx, orderId, targetStatuses, nextStatus, {
 				paidOnly: true,
 			})
 			if (!applied) return false // гонка: статус ушёл вперёд
-			await markPaymentRefunding(tx, payment.id)
-			await insertOrderStatusEvent(tx, orderId, nextStatus)
+			await paymentRepository.markRefunding(tx, payment.id)
+			await orderRepository.createStatusEvent(tx, orderId, nextStatus)
 			return true
 		})
 		if (!cancelled) return { data: null, error: raceError }
@@ -198,10 +193,10 @@ export async function cancelOrderCore(
 			)
 			return { data: { cancelled: true, refunded: false }, error: null }
 		}
-		await markRefundCompleted(db, payment.id)
+		await paymentRepository.markRefundCompleted(db, payment.id)
 		// order-level paymentStatus → refunded: чип «Возвращено» доезжает
 		// существующим поллинг-DTO без его расширения (спека #8)
-		await markOrderRefunded(db, orderId)
+		await paymentRepository.markOrderRefunded(db, orderId)
 
 		return { data: { cancelled: true, refunded: true }, error: null }
 	}
@@ -210,9 +205,9 @@ export async function cancelOrderCore(
 	// множеству отменяемых статусов (гонка «кухня шагнула» вендорскую отмену
 	// не запрещает — легальность решает матрица, не мгновенный срез)
 	const cancelled = await db.transaction(async (tx) => {
-		const applied = await cancelOrderRow(tx, orderId, targetStatuses, nextStatus)
+		const applied = await orderRepository.cancel(tx, orderId, targetStatuses, nextStatus)
 		if (!applied) return false
-		await insertOrderStatusEvent(tx, orderId, nextStatus)
+		await orderRepository.createStatusEvent(tx, orderId, nextStatus)
 		return true
 	})
 	if (!cancelled) return { data: null, error: raceError }

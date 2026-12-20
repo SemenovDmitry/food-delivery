@@ -7,20 +7,8 @@ import { isUuid } from '@/lib/id'
 import { type ProductFormValues, productServerSchema } from '@/lib/schemas/product'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import {
-	categoryExists,
-	deleteProductRow,
-	deleteSetItemsBySetId,
-	findProductImage,
-	getExistingProductIds,
-	getLastProductPositionInCategory,
-	getSetItemsCount,
-	insertProduct,
-	insertSetItems,
-	setProductIsActive,
-	setProductPosition,
-	updateProductRow,
-} from '@/queries/products'
+import { categoryRepository } from '@/queries/categories'
+import { productRepository } from '@/queries/products'
 
 /**
  * CRUD товаров (этап 5, Q16/Q26). Мутации инвалидируют витрину —
@@ -33,14 +21,14 @@ async function validateReferences(
 	values: ProductFormValues,
 	selfId?: string,
 ): Promise<string | null> {
-	if (!(await categoryExists(values.categoryId))) return 'Категория не найдена'
+	if (!(await categoryRepository.exists(values.categoryId))) return 'Категория не найдена'
 
 	if (values.type === 'set' && values.components.length > 0) {
 		const ids = values.components.map((component) => component.productId)
 		if (selfId && ids.includes(selfId)) {
 			return 'Сет не может включать сам себя в состав'
 		}
-		const existing = await getExistingProductIds([...new Set(ids)])
+		const existing = await productRepository.findExistingIds([...new Set(ids)])
 		if (existing.length !== new Set(ids).size) return 'Некоторые товары состава не найдены'
 	}
 	return null
@@ -61,10 +49,10 @@ export async function createProduct(
 	if (refError) return { data: null, error: refError }
 
 	// новый товар — в конец своей категории (Q26)
-	const last = await getLastProductPositionInCategory(data.categoryId)
+	const last = await productRepository.lastPositionInCategory(data.categoryId)
 
 	const id = await db.transaction(async (tx) => {
-		const created = await insertProduct(tx, {
+		const created = await productRepository.create(tx, {
 			categoryId: data.categoryId,
 			name: data.name,
 			description: data.description || null,
@@ -76,7 +64,7 @@ export async function createProduct(
 		})
 
 		if (data.type === 'set' && data.components.length > 0) {
-			await insertSetItems(
+			await productRepository.createSetItems(
 				tx,
 				data.components.map((component) => ({
 					setId: created.id,
@@ -106,7 +94,7 @@ export async function updateProduct(
 	if (refError) return { data: null, error: refError }
 
 	await db.transaction(async (tx) => {
-		await updateProductRow(tx, id, {
+		await productRepository.update(tx, id, {
 			categoryId: data.categoryId,
 			name: data.name,
 			description: data.description || null,
@@ -119,9 +107,9 @@ export async function updateProduct(
 		})
 
 		// состав пересоздаётся (паттерн сидера): уход из set — состав пустеет
-		await deleteSetItemsBySetId(tx, id)
+		await productRepository.deleteSetItems(tx, id)
 		if (data.type === 'set' && data.components.length > 0) {
-			await insertSetItems(
+			await productRepository.createSetItems(
 				tx,
 				data.components.map((component) => ({
 					setId: id,
@@ -137,7 +125,7 @@ export async function updateProduct(
 }
 
 /**
- * Деактивация (Q16): скрывает из каталога (getFullMenu фильтр isActive),
+ * Деактивация (Q16): скрывает из каталога (menuRepository.listAll фильтр isActive),
  * корзину НЕ трогает — снятый с меню товар, лежащий у кого-то, заказываем.
  */
 export async function setProductActive(
@@ -148,10 +136,10 @@ export async function setProductActive(
 
 	const idError = uuidOrError(id, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
-	const product = await findProductImage(id)
+	const product = await productRepository.findImage(id)
 	if (!product) return { data: null, error: 'Товар не найден' }
 
-	await setProductIsActive(db, id, isActive)
+	await productRepository.setActive(db, id, isActive)
 
 	invalidateMenu('/admin/products')
 	return { data: { isActive }, error: null }
@@ -168,7 +156,7 @@ export async function deleteProduct(id: string): Promise<ActionResult<{ deleted:
 	const idError = uuidOrError(id, 'Товар не найден')
 	if (idError) return { data: null, error: idError }
 
-	const setCount = await getSetItemsCount(id)
+	const setCount = await productRepository.countSetItems(id)
 	if (setCount > 0) {
 		return {
 			data: null,
@@ -176,7 +164,7 @@ export async function deleteProduct(id: string): Promise<ActionResult<{ deleted:
 		}
 	}
 
-	await deleteProductRow(db, id)
+	await productRepository.delete(db, id)
 
 	invalidateMenu('/admin/products')
 	return { data: { deleted: true }, error: null }
@@ -198,7 +186,7 @@ export async function reorderProducts(
 
 	await db.transaction(async (tx) => {
 		for (const [position, id] of ids.entries()) {
-			await setProductPosition(tx, id, position)
+			await productRepository.setPosition(tx, id, position)
 		}
 	})
 

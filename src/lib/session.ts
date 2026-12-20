@@ -1,7 +1,7 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { getLiveUser, type LiveUser } from '@/queries/users'
+import { type LiveUser, userRepository } from '@/queries/users'
 
 import { auth } from './auth'
 
@@ -26,7 +26,7 @@ async function cutAccess(notice: 'banned' | 'deleted' | 'role'): Promise<never> 
 export async function enforceNotBlocked(): Promise<void> {
 	const session = await getSession()
 	if (!session) return
-	const live = await getLiveUser(session.user.id)
+	const live = await userRepository.findLive(session.user.id)
 	if (live && isBlocked(live)) {
 		return cutAccess(live.deletedAt ? 'deleted' : 'banned')
 	}
@@ -35,7 +35,7 @@ export async function enforceNotBlocked(): Promise<void> {
 export async function requireAdmin(): Promise<{ role: 'admin' | 'manager'; userId: string }> {
 	const session = await getSession()
 	if (!session) redirect('/login')
-	const live = await getLiveUser(session.user.id)
+	const live = await userRepository.findLive(session.user.id)
 	if (!live) return cutAccess('role') // cookie жива, юзера в БД нет
 	if (isBlocked(live)) return cutAccess(live.deletedAt ? 'deleted' : 'banned')
 	if (live.role !== 'admin' && live.role !== 'manager') return cutAccess('role')

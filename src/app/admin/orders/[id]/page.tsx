@@ -10,8 +10,8 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatPrice } from '@/lib/format'
 import { isUuid, shortOrderId } from '@/lib/id'
-import { getOrderById, getOrderStatusEvents } from '@/queries/orders'
-import { getUserEmail } from '@/queries/users'
+import { orderRepository } from '@/queries/orders'
+import { userRepository } from '@/queries/users'
 
 export const metadata: Metadata = { title: 'Заказ' }
 
@@ -29,13 +29,13 @@ async function OrderContent({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params
 	if (!isUuid(id)) notFound()
 
-	const details = await getOrderById(id)
+	const details = await orderRepository.findById(id)
 	if (!details) notFound()
 	const { order, items, promo } = details
 
 	const [events, email] = await Promise.all([
-		getOrderStatusEvents(order.id),
-		order.userId ? getUserEmail(order.userId) : Promise.resolve(null),
+		orderRepository.listStatusEvents(order.id),
+		order.userId ? userRepository.findEmail(order.userId) : Promise.resolve(null),
 	])
 
 	const isPickup = order.fulfillment === 'pickup'

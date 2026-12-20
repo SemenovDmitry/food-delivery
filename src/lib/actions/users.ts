@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import { setUserBanned, setUserDeleted } from '@/queries/users'
+import { userRepository } from '@/queries/users'
 
 async function withTarget(userId: string, selfId: string): Promise<{ error: string | null }> {
 	// user.id — text better-auth (§5.21): не uuid, гард только на пустоту
@@ -18,7 +18,7 @@ export async function banUser(userId: string): Promise<ActionResult<{ banned: tr
 	const guard = await withTarget(userId, selfId)
 	if (guard.error) return { data: null, error: guard.error }
 
-	await setUserBanned(db, userId, new Date())
+	await userRepository.setBanned(db, userId, new Date())
 
 	revalidatePath('/admin/users')
 
@@ -30,7 +30,7 @@ export async function unbanUser(userId: string): Promise<ActionResult<{ unbanned
 	const guard = await withTarget(userId, selfId)
 	if (guard.error) return { data: null, error: guard.error }
 
-	await setUserBanned(db, userId, null)
+	await userRepository.setBanned(db, userId, null)
 
 	revalidatePath('/admin/users')
 
@@ -42,7 +42,7 @@ export async function archiveUser(userId: string): Promise<ActionResult<{ archiv
 	const guard = await withTarget(userId, adminId)
 	if (guard.error) return { data: null, error: guard.error }
 
-	await setUserDeleted(db, userId, new Date())
+	await userRepository.setDeleted(db, userId, new Date())
 
 	revalidatePath('/admin/users')
 
@@ -54,7 +54,7 @@ export async function restoreUser(userId: string): Promise<ActionResult<{ restor
 	const guard = await withTarget(userId, selfId)
 	if (guard.error) return { data: null, error: guard.error }
 
-	await setUserDeleted(db, userId, null)
+	await userRepository.setDeleted(db, userId, null)
 
 	revalidatePath('/admin/users')
 

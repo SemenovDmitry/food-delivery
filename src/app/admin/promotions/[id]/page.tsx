@@ -4,8 +4,8 @@ import { Suspense } from 'react'
 import { PromotionForm } from '@/components/admin/promotion-form'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isUuid } from '@/lib/id'
-import { getCategoryOptions } from '@/queries/categories'
-import { getPromotionById } from '@/queries/promotions'
+import { categoryRepository } from '@/queries/categories'
+import { promotionRepository } from '@/queries/promotions'
 
 export const metadata: Metadata = { title: 'Акция' }
 
@@ -23,7 +23,10 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params
 	if (!isUuid(id)) notFound()
 
-	const [promo, categoryOptions] = await Promise.all([getPromotionById(id), getCategoryOptions()])
+	const [promo, categoryOptions] = await Promise.all([
+		promotionRepository.find(id),
+		categoryRepository.listOptions(),
+	])
 	if (!promo) notFound()
 
 	return (

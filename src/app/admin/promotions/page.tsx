@@ -17,7 +17,7 @@ import {
 import { formatDateTime, formatDiscount, formatPrice } from '@/lib/format'
 import { listParamsSchema, type PerPage } from '@/lib/schemas/admin-list'
 import { toQueryString } from '@/lib/url'
-import { getAllPromotions } from '@/queries/promotions'
+import { promotionRepository } from '@/queries/promotions'
 
 export const metadata: Metadata = { title: 'Акции' }
 
@@ -54,7 +54,7 @@ async function PromotionsContent({
 }
 
 async function PromotionsTable({ page, perPage }: { page: number; perPage: PerPage }) {
-	const { rows, total } = await getAllPromotions({ page, perPage })
+	const { rows, total } = await promotionRepository.listAdmin({ page, perPage })
 
 	const totalPages = Math.max(1, Math.ceil(total / perPage))
 	const currentPage = Math.min(page, totalPages)

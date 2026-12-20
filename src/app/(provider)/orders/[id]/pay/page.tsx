@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { isUuid } from '@/lib/id'
 import { isTerminalStatus } from '@/lib/order-timeline'
 import { paymentWindowMinutes } from '@/lib/payments'
-import { getPayContext } from '@/queries/payments'
+import { paymentRepository } from '@/queries/payments'
 
 type PayPageProps = PageProps<'/orders/[id]/pay'>
 
@@ -32,7 +32,7 @@ async function PayContent({ params }: { params: Promise<{ id: string }> }) {
 	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(id)) notFound()
 
-	const context = await getPayContext(id)
+	const context = await paymentRepository.findContext(id)
 	if (!context) notFound()
 
 	const { order, payment } = context

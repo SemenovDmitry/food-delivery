@@ -6,7 +6,7 @@ import { categories, products, setItems } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import { imageUrlFor } from '@/lib/s3'
 
-// TODO: WAT: проекция setItems×products (productId/qty/name/price/emoji) написана дважды — getFullMenu и getProduct; вынести в общий select
+// TODO: WAT: проекция setItems×products (productId/qty/name/price/emoji) написана дважды — listAll и find; вынести в общий select
 export type MenuSetComponent = {
 	productId: string
 	name: string
@@ -33,7 +33,9 @@ export type MenuCategory = {
 	products: MenuProduct[]
 }
 
-export async function getFullMenu(): Promise<MenuCategory[]> {
+// Кешируемые чтения — standalone-функции с 'use cache' (кеш живёт на функции,
+// в репозиторий попадают ссылками; словарь нейминга — GLOSSARY «Именование запросов»)
+async function listAll(): Promise<MenuCategory[]> {
 	'use cache'
 	cacheLife('hours')
 	cacheTag('menu')
@@ -95,7 +97,7 @@ export async function getFullMenu(): Promise<MenuCategory[]> {
 }
 
 /** Один товар с составом (для страницы/модалки товара); кешируется с тегом `menu` */
-export async function getProduct(id: string): Promise<MenuProduct | null> {
+async function find(id: string): Promise<MenuProduct | null> {
 	'use cache'
 	cacheLife('hours')
 	cacheTag('menu')
@@ -129,3 +131,5 @@ export async function getProduct(id: string): Promise<MenuProduct | null> {
 		imageSrc: imageUrlFor(product.imageUrl),
 	}
 }
+
+export const menuRepository = { listAll, find }

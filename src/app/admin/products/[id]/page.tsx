@@ -5,8 +5,8 @@ import { EditProductForm } from '@/components/admin/product-form'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isUuid } from '@/lib/id'
 import { imageUrlFor } from '@/lib/s3'
-import { getCategoryOptions } from '@/queries/categories'
-import { getAdminProduct, getProductOptions } from '@/queries/products'
+import { categoryRepository } from '@/queries/categories'
+import { productRepository } from '@/queries/products'
 
 export const metadata: Metadata = { title: 'Товар' }
 
@@ -25,9 +25,9 @@ async function EditContent({ params }: { params: Promise<{ id: string }> }) {
 	if (!isUuid(id)) notFound()
 
 	const [data, categoryOptions, productOptions] = await Promise.all([
-		getAdminProduct(id),
-		getCategoryOptions(),
-		getProductOptions(),
+		productRepository.findAdmin(id),
+		categoryRepository.listOptions(),
+		productRepository.listOptions(),
 	])
 
 	if (!data) notFound()

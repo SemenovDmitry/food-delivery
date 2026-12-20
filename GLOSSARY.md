@@ -27,8 +27,12 @@ _Избегать_: float, хранение рублей в БД, голые `* 
 Цена и название товара, зафиксированные в `order_items` из БД на момент создания заказа; ценам из клиента не доверяем.
 _Избегать_: «текущая цена» в контексте заказа
 
+**Именование запросов**:
+Слой БД — репозитории в `src/queries/*` (`cartRepository`, `orderRepository`, `productRepository`…), методы короткие — домен в квалификаторе: `productRepository.create(values)`, `orderRepository.transition(tx, …)`. Чтения: `find*` — nullable-lookup по ключу (`findById`, `findByUserId`), `list*` — коллекция/страница (`listLines`, `listAdmin`), `count*`/`exists`/`has*`/`*Taken` — скаляры и предикаты (`categoryRepository.slugTaken` — уникальность «занят»). Записи: tx `DbExecutor` — первый параметр, работают в tx caller'а и снаружи; `create`/`update`/`upsert`/`delete`, `set*` — запись одной доменной колонки с nullable-семантикой (`setUserBanned(userId, Date | null)`), `clear` — опустошить агрегат (`clearCart`). Тёзки-действия (`createProduct`-action) не конфликтуют — слои разведены квалификатором. Доменные глаголы FSM/RG — `bump`, `adopt`, `markPaid`, `transition`, `cancel`, `applyRefund`. Сырой drizzle — только `src/queries/**` + `src/db/**`, инвариант — `db-guard.test.ts`.
+_Избегать_: префиксы слоя в именах (`dbCreateProduct`), `insert*`/`remove*` (вместо `create*`/`delete*`), `get*`-функции, возвращающие null (использовать `find*`), сырые `db.select()` вне слоя данных
+
 **Акция**:
-Сущность в `promotions`: `discountType` percent|fixed, скоуп — `categoryId` (null = весь заказ) + `minTotal`, окно `startsAt/endsAt`, `isActive`, `isPublic`. Читается кешируемым `getActivePromotions()` с тегом `promos`; скидку считает `calcDiscount` — единая для корзины, чекаута и apply. Нейминг: UI и доменные швы — `Promo*` (`PromoCard`, `PromoBlock`, `PromoSection`, `promoId`, `applyPromoCode`, тег `promos`); функции чтения — `get*Promotions`, зеркалят имя таблицы.
+Сущность в `promotions`: `discountType` percent|fixed, скоуп — `categoryId` (null = весь заказ) + `minTotal`, окно `startsAt/endsAt`, `isActive`, `isPublic`. Читается `promotionRepository.listActive()` (кешируемая `listActiveCached` с тегом `promos`); скидку считает `calcDiscount` — единая для корзины, чекаута и apply. Нейминг: UI и доменные швы — `Promo*` (`PromoCard`, `PromoBlock`, `PromoSection`, `promoId`, `applyPromoCode`, тег `promos`).
 _Избегать_: скидка (это тип расчёта, не сущность); `Promotions*` в именах компонентов, `Promos*`-формы
 
 **Промокод**:

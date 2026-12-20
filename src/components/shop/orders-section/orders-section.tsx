@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { OrderCard } from '@/components/shop/order-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { enforceNotBlocked, getSession } from '@/lib/session'
-import { getActiveOrders, getTerminalOrders } from '@/queries/orders'
+import { orderRepository } from '@/queries/orders'
 
 import { EmailBanner } from './components/email-banner'
 import { NoOrders } from './components/no-orders'
@@ -13,8 +13,8 @@ export async function OrdersSection() {
 	await enforceNotBlocked()
 
 	const [active, history] = await Promise.all([
-		getActiveOrders(session.user.id),
-		getTerminalOrders(session.user.id),
+		orderRepository.listActive(session.user.id),
+		orderRepository.listTerminal(session.user.id),
 	])
 
 	return (

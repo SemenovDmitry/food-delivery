@@ -7,7 +7,7 @@ import { isUuid } from '@/lib/id'
 import { enforceNotBlocked, getSession, requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 import type { ChatBroadcastMessage } from '@/lib/ws-protocol'
-import { getOperatorThreads, getThreadHistory, toBroadcastMessage } from '@/queries/chat'
+import { chatRepository, toBroadcastMessage } from '@/queries/chat'
 
 /**
  * Бейдж непрочитанных при закрытом виджете (Q3): клиент поллит 30 с,
@@ -42,7 +42,7 @@ export async function getThreadMessages(
 	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(threadId)) return { data: null, error: 'Тред не найден' }
 
-	const history = await getThreadHistory(threadId)
+	const history = await chatRepository.listHistory(threadId)
 	return {
 		data: { messages: history.map(toBroadcastMessage) },
 		error: null,
@@ -59,7 +59,7 @@ export async function getOperatorThreadsAction(): Promise<
 > {
 	await enforceNotBlocked()
 	await requireAdmin()
-	const threads = await getOperatorThreads()
+	const threads = await chatRepository.listForOperator()
 	return {
 		data: {
 			threads: threads.map((thread) => ({

@@ -4,15 +4,8 @@ import { db } from '@/db'
 import type { ChatThread } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import type { ChatIdentity } from '@/lib/ws-protocol'
-import {
-	adoptGuestThread,
-	findGuestThread,
-	findThreadById,
-	findUserThread,
-	getUnreadCount,
-	insertThread,
-} from '@/queries/chat'
-import { getLiveUser } from '@/queries/users'
+import { chatRepository } from '@/queries/chat'
+import { userRepository } from '@/queries/users'
 
 /** httpOnly-кука идентичности гостя чата (прецедент cart_id, Q2) */
 export const CHAT_COOKIE = 'chat_token'
@@ -34,36 +27,36 @@ export async function resolveCustomerThread(params: {
 	const { userId, guestToken } = params
 
 	if (userId) {
-		const own = await findUserThread(userId)
+		const own = await chatRepository.findByUserId(userId)
 		if (own) return own
 
 		// Токен может быть кривым — усиновление только по валидному uuid (§5.24);
 		// guest_token освобождаем: старая кука не должна давать доступ к треду
 		if (guestToken && isUuid(guestToken)) {
 			try {
-				const adopted = await adoptGuestThread(db, guestToken, userId)
+				const adopted = await chatRepository.adoptGuest(db, guestToken, userId)
 				if (adopted) return adopted
 			} catch {
 				// unique(user_id) от параллельного init — тред уже создан, читаем ниже
 			}
-			const raced = await findUserThread(userId)
+			const raced = await chatRepository.findByUserId(userId)
 			if (raced) return raced
 			// fallthrough: своего нет — создаём ниже
 		}
 
-		const created = await insertThread(db, { userId })
+		const created = await chatRepository.create(db, { userId })
 		if (created) return created
-		const afterRace = await findUserThread(userId)
+		const afterRace = await chatRepository.findByUserId(userId)
 		if (!afterRace) throw new Error('chat: тред клиента не создался')
 		return afterRace
 	}
 
 	if (guestToken) {
-		const existing = await findGuestThread(guestToken)
+		const existing = await chatRepository.findByToken(guestToken)
 		if (existing) return existing
-		const created = await insertThread(db, { guestToken })
+		const created = await chatRepository.create(db, { guestToken })
 		if (created) return created
-		const afterRace = await findGuestThread(guestToken)
+		const afterRace = await chatRepository.findByToken(guestToken)
 		if (!afterRace) throw new Error('chat: гостевой тред не создался')
 		return afterRace
 	}
@@ -79,12 +72,12 @@ export async function getUnreadForCustomer(params: {
 	guestToken?: string
 }): Promise<number> {
 	const thread = params.userId
-		? await findUserThread(params.userId)
+		? await chatRepository.findByUserId(params.userId)
 		: params.guestToken
-			? await findGuestThread(params.guestToken)
+			? await chatRepository.findByToken(params.guestToken)
 			: null
 	if (!thread) return 0
-	return getUnreadCount(thread.id, 'customer', thread.customerLastReadAt)
+	return chatRepository.countUnread(thread.id, 'customer', thread.customerLastReadAt)
 }
 
 /** Непрочитанные треда для стороны (операторская пересчитывает по NOTIFY) */
@@ -92,7 +85,7 @@ export async function getOperatorUnread(
 	threadId: string,
 	lastReadAt: Date | null,
 ): Promise<number> {
-	return getUnreadCount(threadId, 'operator', lastReadAt)
+	return chatRepository.countUnread(threadId, 'operator', lastReadAt)
 }
 
 // ─── Живая валидация доступа (вызывает internal-роут, тикет 04) ──────────────
@@ -111,7 +104,7 @@ export async function checkThreadAccess(
 	identity: ChatIdentity,
 	threadId: string,
 ): Promise<ThreadAccessResult> {
-	const thread = await findThreadById(threadId)
+	const thread = await chatRepository.findById(threadId)
 	if (!thread) return { ok: false, code: 'forbidden' }
 
 	switch (identity.kind) {
@@ -124,7 +117,7 @@ export async function checkThreadAccess(
 				? { ok: true, thread }
 				: { ok: false, code: 'forbidden' }
 		case 'operator': {
-			const operator = await getLiveUser(identity.userId)
+			const operator = await userRepository.findLive(identity.userId)
 			const roleOk = operator
 				? (OPERATOR_ROLES as readonly string[]).includes(operator.role)
 				: false

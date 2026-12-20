@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { PaymentMethodsForm } from '@/components/admin/payment-methods-form'
 import { requireAdminOnly } from '@/lib/session'
-import { getPaymentProviders } from '@/queries/payments'
+import { paymentMethodRepository } from '@/queries/payments'
 
 export const metadata: Metadata = { title: 'Способы оплаты' }
 
@@ -16,7 +16,7 @@ export default function AdminPaymentsPage() {
 
 async function PaymentsContent() {
 	await requireAdminOnly()
-	const providers = await getPaymentProviders()
+	const providers = await paymentMethodRepository.listAll()
 
 	return (
 		<div className='space-y-4'>

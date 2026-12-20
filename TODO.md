@@ -13,7 +13,7 @@
       из наличия строк в `set_items` (товар с составом = сет), отдельная
       колонка не нужна. Миграция = DROP COLUMN (бэкфилл не нужен — тип
       выводим из данных). Скоуп: **17 точек в 10 файлах** — queries
-      (`getFullMenu`/`getMenuForSearch`/`getAdminProducts`/`getAdminProduct`
+      (`menuRepository.listAll`/`getMenuForSearch`/`productRepository.listAdmin`/`productRepository.findAdmin`
       — последний тянет состав только при type='set' → должен тянуть всегда),
       формы (`createProduct`/`updateProduct` — условная вставка компонентов +
       `superRefine`, product-form: селект «Тип» и гвард `productType === 'set'`
@@ -28,7 +28,7 @@
       (grep `set_items|SetItems|SetComponent|setOldPrice|'set'`, без тестов):
       схема (`set_items`, значение `products.type = 'set'`, `ProductType`
       в constants), seed, queries (`menu`/`products` — проекции состава,
-      примитивы `getSetItemsCount`/`insertSetItems`/`deleteSetItemsBySetId`),
+      примитивы `productRepository.countSetItems`/`.createSetItems`/`.deleteSetItems`),
       actions/products (валидация состава + гвард «входит в N сет»),
       schemas/product (`SetComponentsField`, superRefine), shop
       (product-card/product-details — `setOldPrice`, fixtures), admin

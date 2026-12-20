@@ -9,7 +9,7 @@ import {
 } from '@/lib/schemas/settings'
 import { requireAdminOnly } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import { upsertSetting } from '@/queries/settings'
+import { settingsRepository } from '@/queries/settings'
 
 export async function saveDeliverySettings(
 	values: DeliverySettingsFormValues,
@@ -25,7 +25,7 @@ export async function saveDeliverySettings(
 			{ key: 'free_delivery_threshold', value: String(parsed.data.freeDeliveryThresholdRubles) },
 		]
 		for (const entry of upserts) {
-			await upsertSetting(tx, entry)
+			await settingsRepository.upsert(tx, entry)
 		}
 	})
 

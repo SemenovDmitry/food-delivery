@@ -1,6 +1,6 @@
 import { findCurrentCart } from '@/lib/cart'
 import { plural } from '@/lib/format'
-import { getCartLines } from '@/queries/carts'
+import { cartRepository } from '@/queries/carts'
 
 export async function CartBadge() {
 	const cart = await findCurrentCart()
@@ -9,7 +9,7 @@ export async function CartBadge() {
 		return <span className='sr-only'>Корзина пуста</span>
 	}
 
-	const lines = await getCartLines(cart.id)
+	const lines = await cartRepository.listLines(cart.id)
 	const totalQty = lines.reduce((sum, line) => sum + line.qty, 0)
 
 	if (totalQty === 0) {

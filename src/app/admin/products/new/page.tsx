@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { CreateProductForm } from '@/components/admin/product-form'
-import { getCategoryOptions } from '@/queries/categories'
-import { getProductOptions } from '@/queries/products'
+import { categoryRepository } from '@/queries/categories'
+import { productRepository } from '@/queries/products'
 
 export const metadata: Metadata = { title: 'Новый товар' }
 
@@ -18,8 +18,8 @@ export default function AdminProductNewPage() {
 async function ProductNewContent() {
 	await connection()
 	const [categoryOptions, productOptions] = await Promise.all([
-		getCategoryOptions(),
-		getProductOptions(),
+		categoryRepository.listOptions(),
+		productRepository.listOptions(),
 	])
 
 	return (

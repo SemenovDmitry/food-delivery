@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import type { Promotion } from '@/db/schema'
 import { filterPromosInWindow } from '@/lib/promo'
-import { getCachedActivePromotions } from '@/queries/promotions'
+import { promotionRepository } from '@/queries/promotions'
 
 /**
  * GET /api/promotions (этап 2): публичные акции из активного окна — для внешних
  * потребителей. Скрытые промокоды (GLOSSARY) через API не отдаются — гарантируется
- * кеш-фильтром isPublic в getCachedActivePromotions, здесь своего фильтра нет.
+ * кеш-фильтром isPublic в promotionRepository.listActiveCached, здесь своего фильтра нет.
  */
 
 /**
@@ -50,7 +50,7 @@ export async function GET(request: Request): Promise<Response> {
 	const ifNoneMatch = request.headers.get('if-none-match')
 
 	// окно акции — фильтр на чтении ВНЕ кеша: исчезает ровно в конце окна
-	const promos = filterPromosInWindow(await getCachedActivePromotions(), new Date())
+	const promos = filterPromosInWindow(await promotionRepository.listActiveCached(), new Date())
 	const body = JSON.stringify(promos.map(toDto))
 
 	// Ручной ETag: авто-ETag Next для динамических роутов не считается

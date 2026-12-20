@@ -3,7 +3,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 import { PromoCard } from '@/components/shop/promo-card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getActivePromotions } from '@/queries/promotions'
+import { promotionRepository } from '@/queries/promotions'
 
 export const metadata: Metadata = {
 	title: 'Акции',
@@ -22,7 +22,7 @@ export default function PromoPage() {
 
 async function PromotionsGrid() {
 	await connection()
-	const promos = await getActivePromotions()
+	const promos = await promotionRepository.listActive()
 
 	if (promos.length === 0) {
 		return <p className='py-6 text-sm text-muted-foreground'>Сейчас активных акций нет</p>

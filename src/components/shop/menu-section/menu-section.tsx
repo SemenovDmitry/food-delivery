@@ -1,13 +1,13 @@
 import { connection } from 'next/server'
 
-import { getFullMenu } from '@/queries/menu'
+import { menuRepository } from '@/queries/menu'
 
 import { MenuNav } from './components/menu-nav'
 import { ProductCard } from './components/product-card'
 
 export async function MenuSection() {
 	await connection()
-	const menu = await getFullMenu()
+	const menu = await menuRepository.listAll()
 	const categories = menu.map(({ slug, name }) => ({ slug, name }))
 
 	return (

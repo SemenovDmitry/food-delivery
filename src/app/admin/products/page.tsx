@@ -19,8 +19,8 @@ import {
 import { formatPrice } from '@/lib/format'
 import { type PerPage, productsListParamsSchema } from '@/lib/schemas/admin-list'
 import { toQueryString } from '@/lib/url'
-import { type AdminCategory, getCategoriesWithCounts } from '@/queries/categories'
-import { getAdminProducts, getCategoryProducts } from '@/queries/products'
+import { type AdminCategory, categoryRepository } from '@/queries/categories'
+import { productRepository } from '@/queries/products'
 
 export const metadata: Metadata = { title: 'Товары' }
 
@@ -42,7 +42,7 @@ async function ProductsContent({
 	const sp = await searchParams
 	const params = productsListParamsSchema.parse(sp)
 
-	const allCategories = await getCategoriesWithCounts()
+	const allCategories = await categoryRepository.listWithCounts()
 
 	const activeCategory = params.category
 		? allCategories.find((c) => c.id === params.category)
@@ -68,7 +68,7 @@ async function ProductsContent({
 					key={activeCategory.id}
 					categoryId={activeCategory.id}
 					categoryName={activeCategory.name}
-					items={await getCategoryProducts(activeCategory.id)}
+					items={await productRepository.listByCategory(activeCategory.id)}
 				/>
 			) : (
 				<ProductsTable page={params.page} perPage={params.perPage} />
@@ -105,7 +105,7 @@ function ProductsFilters({
 }
 
 async function ProductsTable({ page, perPage }: { page: number; perPage: PerPage }) {
-	const { rows, total } = await getAdminProducts({ categoryId: null, page, perPage })
+	const { rows, total } = await productRepository.listAdmin({ categoryId: null, page, perPage })
 
 	const totalPages = Math.max(1, Math.ceil(total / perPage))
 	const currentPage = Math.min(page, totalPages)

@@ -9,16 +9,9 @@ import { calcDiscount, isPromoInWindow, toCalcLines } from '@/lib/promo'
 import { type AddToCartInput, addToCartInputSchema, CART_INPUT_ERRORS } from '@/lib/schemas/cart'
 import { enforceNotBlocked } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import {
-	bumpCartItem,
-	findCartItem,
-	getCartLines,
-	removeCartItem,
-	setCartItemQty,
-	setCartPromo,
-} from '@/queries/carts'
-import { findActiveProductId } from '@/queries/products'
-import { findPromotionByCode } from '@/queries/promotions'
+import { cartRepository } from '@/queries/carts'
+import { productRepository } from '@/queries/products'
+import { promotionRepository } from '@/queries/promotions'
 
 export async function addToCart(
 	input: AddToCartInput,
@@ -32,12 +25,12 @@ export async function addToCart(
 
 	// isActive: деактивированный (скрытый из каталога, Q16) не добавляется заново;
 	// уже лежащий в корзине — остаётся и заказывается (деактивация корзину не трогает)
-	if (!(await findActiveProductId(productId))) {
+	if (!(await productRepository.findActiveId(productId))) {
 		return { data: null, error: CART_INPUT_ERRORS.productNotFound }
 	}
 
 	const cart = await getOrCreateCart()
-	await db.transaction((tx) => bumpCartItem(tx, cart.id, productId, qty))
+	await db.transaction((tx) => cartRepository.bump(tx, cart.id, productId, qty))
 
 	invalidateShop()
 	return { data: { productId, qty }, error: null }
@@ -54,13 +47,13 @@ export async function setQty(
 	if (!isUuid(productId)) return { data: null, error: 'Товара нет в корзине' }
 
 	const cart = await getOrCreateCart()
-	const existing = await findCartItem(cart.id, productId)
+	const existing = await cartRepository.findItem(cart.id, productId)
 	if (!existing) return { data: null, error: 'Товара нет в корзине' }
 
 	if (qty === 0) {
-		await removeCartItem(db, existing.id)
+		await cartRepository.deleteItem(db, existing.id)
 	} else {
-		await setCartItemQty(db, existing.id, qty)
+		await cartRepository.setItemQty(db, existing.id, qty)
 	}
 
 	invalidateShop()
@@ -74,10 +67,10 @@ export async function removeFromCart(
 	if (!isUuid(productId)) return { data: null, error: 'Товара нет в корзине' }
 
 	const cart = await getOrCreateCart()
-	const existing = await findCartItem(cart.id, productId)
+	const existing = await cartRepository.findItem(cart.id, productId)
 	if (!existing) return { data: null, error: 'Товара нет в корзине' }
 
-	await removeCartItem(db, existing.id)
+	await cartRepository.deleteItem(db, existing.id)
 	invalidateShop()
 	return { data: { productId }, error: null }
 }
@@ -95,7 +88,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 	const normalized = code?.trim().toUpperCase() ?? ''
 	if (!normalized) return { data: null, error: 'Введите промокод' }
 
-	const promo = await findPromotionByCode(normalized)
+	const promo = await promotionRepository.findByCode(normalized)
 	if (!promo?.isActive) {
 		return { data: null, error: 'Промокод не найден' }
 	}
@@ -105,13 +98,13 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 	}
 
 	const cart = await getOrCreateCart()
-	const lines = await getCartLines(cart.id)
+	const lines = await cartRepository.listLines(cart.id)
 	const discount = calcDiscount(toCalcLines(lines), promo)
 	if (!discount.applicable) {
 		return { data: null, error: discount.reason }
 	}
 
-	await setCartPromo(db, cart.id, promo.id)
+	await cartRepository.setPromo(db, cart.id, promo.id)
 
 	invalidateShop()
 	return { data: { name: promo.name }, error: null }
@@ -120,7 +113,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 /** removePromoCode: ✕ у активной акции на /cart (гриллинг этапа 1, Q7) */
 export async function removePromoCode(): Promise<ActionResult<{ removed: true }>> {
 	const cart = await getOrCreateCart()
-	await setCartPromo(db, cart.id, null)
+	await cartRepository.setPromo(db, cart.id, null)
 	invalidateShop()
 	return { data: { removed: true }, error: null }
 }

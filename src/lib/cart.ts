@@ -7,8 +7,8 @@ import type { CartLine } from '@/lib/cart-types'
 import { calcDiscount, promoStateReason, toCalcLines } from '@/lib/promo'
 import { getSession } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
-import { createCart, findCartById, findCartByUserId, setCartPromo } from '@/queries/carts'
-import { getPromotionById } from '@/queries/promotions'
+import { cartRepository } from '@/queries/carts'
+import { promotionRepository } from '@/queries/promotions'
 
 export const CART_COOKIE = 'cart_id'
 const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 30 // 30 дней
@@ -29,17 +29,17 @@ export async function getOrCreateCart(): Promise<Cart> {
 	const owner = await cartOwner()
 
 	if (owner.userId) {
-		const userCart = await findCartByUserId(owner.userId)
+		const userCart = await cartRepository.findByUserId(owner.userId)
 		if (userCart) return userCart
-		return createCart(db, { userId: owner.userId })
+		return cartRepository.create(db, { userId: owner.userId })
 	}
 
 	if (owner.cookieId) {
-		const found = await findCartById(owner.cookieId)
+		const found = await cartRepository.findById(owner.cookieId)
 		if (found) return found
 	}
 
-	const created = await createCart(db)
+	const created = await cartRepository.create(db)
 	const cookieStore = await cookies()
 	cookieStore.set(CART_COOKIE, created.id, {
 		httpOnly: true,
@@ -53,8 +53,8 @@ export async function getOrCreateCart(): Promise<Cart> {
 export async function findCurrentCart(): Promise<Cart | null> {
 	const owner = await cartOwner()
 
-	if (owner.userId) return findCartByUserId(owner.userId)
-	if (owner.cookieId) return findCartById(owner.cookieId)
+	if (owner.userId) return cartRepository.findByUserId(owner.userId)
+	if (owner.cookieId) return cartRepository.findById(owner.cookieId)
 	return null
 }
 
@@ -74,23 +74,23 @@ export async function resolveCartPromo(
 ): Promise<ActionResult<{ promoId: string | null; discount: number }>> {
 	if (!promoId) return { data: { promoId: null, discount: 0 }, error: null }
 
-	const promo = await getPromotionById(promoId)
+	const promo = await promotionRepository.find(promoId)
 	if (!promo) {
 		// удалённая админом акция (FK set null на carts.promoId не сработал бы —
 		// promoId остаётся строкой) — как неактивная: снять с корзины
-		await setCartPromo(db, cartId, null)
+		await cartRepository.setPromo(db, cartId, null)
 		return { data: null, error: 'Промокод больше не действует' }
 	}
 
 	const stateReason = promoStateReason(promo, new Date())
 	if (stateReason) {
-		await setCartPromo(db, cartId, null)
+		await cartRepository.setPromo(db, cartId, null)
 		return { data: null, error: stateReason }
 	}
 
 	const discount = calcDiscount(toCalcLines(lines), promo)
 	if (!discount.applicable) {
-		await setCartPromo(db, cartId, null)
+		await cartRepository.setPromo(db, cartId, null)
 		return { data: null, error: discount.reason }
 	}
 

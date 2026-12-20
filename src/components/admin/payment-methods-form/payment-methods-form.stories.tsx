@@ -14,7 +14,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Сбер + UnionPay активны («Доступен в чекауте») — строки как из getPaymentProviders */
+/** Сбер + UnionPay активны («Доступен в чекауте») — строки как из paymentMethodRepository.listAll */
 export const Providers: Story = {
 	args: {
 		providers: [

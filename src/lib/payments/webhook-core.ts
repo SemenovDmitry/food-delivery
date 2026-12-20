@@ -1,18 +1,7 @@
 import { db } from '@/db'
 import { isUuid } from '@/lib/id'
-import { findOrderStatus } from '@/queries/orders'
-import {
-	applyRefundWebhook,
-	CANCELLED_ORDER_STATUSES,
-	cancelPayment,
-	closePaymentOfCancelledOrder,
-	findPaymentById,
-	getOrderForPaymentEvent,
-	markOrderPaid,
-	markOrderRefunded,
-	markPaymentFailed,
-	markPaymentPaid,
-} from '@/queries/payments'
+import { orderRepository } from '@/queries/orders'
+import { CANCELLED_ORDER_STATUSES, paymentRepository } from '@/queries/payments'
 import { timeoutExpiredOrder } from './timeout'
 import type { WebhookEvent } from './types'
 import { paymentWindowCutoff } from './window'
@@ -32,10 +21,10 @@ export async function applyPaymentEvent(event: WebhookEvent): Promise<PaymentEve
 	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(event.paymentId)) return 'missing'
 
-	const payment = await findPaymentById(event.paymentId)
+	const payment = await paymentRepository.findById(event.paymentId)
 	if (!payment) return 'missing'
 
-	const order = await getOrderForPaymentEvent(payment.orderId)
+	const order = await paymentRepository.findOrderForEvent(payment.orderId)
 	if (!order) return 'missing'
 
 	return db.transaction(async (tx) => {
@@ -44,7 +33,7 @@ export async function applyPaymentEvent(event: WebhookEvent): Promise<PaymentEve
 		// затрагиваются — ими владеет refund-поток (этап 14: отмена оплаченного
 		// легальна и платёж идёт refunding → refunded)
 		if ((CANCELLED_ORDER_STATUSES as readonly string[]).includes(order.status)) {
-			await closePaymentOfCancelledOrder(tx, payment.id)
+			await paymentRepository.closeOfCancelled(tx, payment.id)
 			return 'conflict'
 		}
 
@@ -63,7 +52,7 @@ export async function applyPaymentEvent(event: WebhookEvent): Promise<PaymentEve
 				// гонка: заказ уже разрешили (customer/vendor/свип) — событие отмены
 				// не наше, но платёж мёртвого заказа закрыть надо (webhook-домен,
 				// как ветка 1)
-				await cancelPayment(tx, payment.id)
+				await paymentRepository.cancel(tx, payment.id)
 				return 'conflict'
 			}
 			return 'expired'
@@ -73,14 +62,14 @@ export async function applyPaymentEvent(event: WebhookEvent): Promise<PaymentEve
 			// paid на failed/cancelled — деньги спорят с прошлым исходом; повтор =
 			// новый externalId и processing (confirm), не обход webhook'ом
 			if (payment.status === 'failed' || payment.status === 'cancelled') return 'conflict'
-			const paidPayments = await markPaymentPaid(tx, payment.id)
-			const paidOrders = await markOrderPaid(tx, order.id)
+			const paidPayments = await paymentRepository.markPaid(tx, payment.id)
+			const paidOrders = await paymentRepository.markOrderPaid(tx, order.id)
 			if (paidPayments > 0 && paidOrders === 0) {
 				// payment применился, заказ — нет: либо уже paid (replay частичного
 				// применения), либо concurrently отменён (Q5: paid на отменённом не появится)
-				const freshStatus = await findOrderStatus(tx, order.id)
+				const freshStatus = await orderRepository.findStatus(tx, order.id)
 				if (freshStatus && (CANCELLED_ORDER_STATUSES as readonly string[]).includes(freshStatus)) {
-					await cancelPayment(tx, payment.id)
+					await paymentRepository.cancel(tx, payment.id)
 					return 'conflict'
 				}
 				return 'duplicate'
@@ -93,17 +82,17 @@ export async function applyPaymentEvent(event: WebhookEvent): Promise<PaymentEve
 		// paid|refunding → refunded идемпотентно; на «незрелых» статусах — conflict
 		// (деньги не списывались). Заказ не трогается — он уже отменён refund-потоком
 		if (event.status === 'refunded') {
-			const refundedRows = await applyRefundWebhook(tx, payment.id)
+			const refundedRows = await paymentRepository.applyRefund(tx, payment.id)
 			// order-level paymentStatus → refunded (этап 14): чип через существующий DTO
 			if (refundedRows > 0) {
-				await markOrderRefunded(tx, order.id)
+				await paymentRepository.markOrderRefunded(tx, order.id)
 			}
 			return refundedRows === 0 ? 'duplicate' : 'applied'
 		}
 
 		// event.status === 'failed' (Q19: «Отмена» на банке)
 		if (payment.status === 'paid') return 'conflict' // деньги уже списаны — failed ложно
-		const failedPayments = await markPaymentFailed(tx, payment.id)
+		const failedPayments = await paymentRepository.markFailed(tx, payment.id)
 		// заказ не трогается — окно ещё живёт, можно повторить (шаг 1 pay-страницы)
 		return failedPayments === 0 ? 'duplicate' : 'applied'
 	})

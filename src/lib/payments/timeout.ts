@@ -1,6 +1,6 @@
 import type { DbTx } from '@/db'
-import { insertOrderStatusEvent } from '@/queries/orders'
-import { cancelPaymentByOrderId, cancelTimedOutOrderRow } from '@/queries/payments'
+import { orderRepository } from '@/queries/orders'
+import { paymentRepository } from '@/queries/payments'
 
 /** Транзакция caller'а — извлечена из сигнатуры db.transaction (drizzle postgres-js) */
 export type { DbTx }
@@ -29,10 +29,10 @@ export type TimeoutOutcome = 'timed-out' | 'already-resolved'
  * Свип тихо пропускает (платёж закрыл тот, кто отменил заказ).
  */
 export async function timeoutExpiredOrder(tx: DbTx, orderId: string): Promise<TimeoutOutcome> {
-	const timedOut = await cancelTimedOutOrderRow(tx, orderId)
+	const timedOut = await paymentRepository.cancelTimedOut(tx, orderId)
 	if (!timedOut) return 'already-resolved'
 
-	await cancelPaymentByOrderId(tx, orderId)
-	await insertOrderStatusEvent(tx, orderId, 'cancelled_by_timeout')
+	await paymentRepository.cancelForOrder(tx, orderId)
+	await orderRepository.createStatusEvent(tx, orderId, 'cancelled_by_timeout')
 	return 'timed-out'
 }

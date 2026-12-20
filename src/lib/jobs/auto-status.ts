@@ -6,7 +6,7 @@ import { fulfillmentOf, isOrderStatus, nextStatuses } from '@/lib/order-timeline
 import { transitionOrderStatus } from '@/lib/order-transition'
 import { timeoutExpiredOrder } from '@/lib/payments/timeout'
 import { paymentWindowCutoff } from '@/lib/payments/window'
-import { getOrdersToAdvance, getOrdersWithExpiredPaymentWindow } from '@/queries/orders'
+import { orderRepository } from '@/queries/orders'
 
 const log = logger.child({ component: 'autostatus' })
 
@@ -36,7 +36,7 @@ const log = logger.child({ component: 'autostatus' })
 async function sweepExpiredOnlineOrders(): Promise<number> {
 	const cutoff = paymentWindowCutoff()
 
-	const candidates = await getOrdersWithExpiredPaymentWindow(cutoff)
+	const candidates = await orderRepository.listExpired(cutoff)
 
 	let swept = 0
 	for (const candidate of candidates) {
@@ -65,10 +65,10 @@ async function sweepExpiredOnlineOrders(): Promise<number> {
 async function advanceOrders(): Promise<number> {
 	const cutoff = new Date(Date.now() - env.DEMO_AUTO_STATUS_INTERVAL)
 
-	// неоплаченные online исключены в запросе (getOrdersToAdvance): их продвижение
+	// неоплаченные online исключены в запросе (orderRepository.listToAdvance): их продвижение
 	// гвардится ядром, а судьбу решает свип по окну — дёргать ядро ради отказа
 	// каждый тик незачем
-	const candidates = await getOrdersToAdvance(cutoff)
+	const candidates = await orderRepository.listToAdvance(cutoff)
 
 	let advanced = 0
 	for (const candidate of candidates) {

@@ -19,14 +19,9 @@ import { checkoutFormSchema } from '@/lib/schemas/checkout'
 import { enforceNotBlocked, getSession, requireAdmin } from '@/lib/session'
 import { getDeliverySettings } from '@/lib/settings'
 import type { ActionResult } from '@/lib/types'
-import { bumpCartItem, clearCart, getCartLines } from '@/queries/carts'
-import {
-	getOrderById,
-	insertOrder,
-	insertOrderItems,
-	insertOrderStatusEvent,
-} from '@/queries/orders'
-import { hasActivePaymentProvider, insertPayment } from '@/queries/payments'
+import { cartRepository } from '@/queries/carts'
+import { orderRepository } from '@/queries/orders'
+import { paymentMethodRepository, paymentRepository } from '@/queries/payments'
 
 export type CreateOrderPayload = CheckoutFormValues
 
@@ -52,12 +47,12 @@ export async function createOrder(
 
 	// ревалидация способа оплаты: on_receipt валиден всегда; online — только
 	// при ≥1 активном провайдере (Q20: оба выключены → мягкий отказ до создания заказа)
-	if (paymentMethod === 'online' && !(await hasActivePaymentProvider())) {
+	if (paymentMethod === 'online' && !(await paymentMethodRepository.hasActive())) {
 		return { data: null, error: 'Онлайн-оплата временно недоступна' }
 	}
 
 	const cart = await getOrCreateCart()
-	const lines = await getCartLines(cart.id)
+	const lines = await cartRepository.listLines(cart.id)
 	if (lines.length === 0) {
 		return { data: null, error: 'Корзина пуста' }
 	}
@@ -80,7 +75,7 @@ export async function createOrder(
 	let payUrl: string | undefined
 
 	const orderId = await db.transaction(async (tx) => {
-		const order = await insertOrder(tx, {
+		const order = await orderRepository.create(tx, {
 			userId: session?.user.id ?? null,
 			customerName,
 			phone,
@@ -95,7 +90,7 @@ export async function createOrder(
 			paymentMethod,
 		})
 
-		await insertOrderItems(
+		await orderRepository.createItems(
 			tx,
 			lines.map((line) => ({
 				orderId: order.id,
@@ -108,16 +103,16 @@ export async function createOrder(
 
 		// история статусов (этап 4, Q15a): первая строка — момент создания;
 		// писатели последующих смен — cancelOrder / этап 5 / этап 10
-		await insertOrderStatusEvent(tx, order.id, 'created')
+		await orderRepository.createStatusEvent(tx, order.id, 'created')
 
 		// онлайн-оплата: строка payment рождается вместе с заказом (Q2 — одна
 		// на заказ); externalId допишет initiate после коммита
 		if (paymentMethod === 'online') {
-			await insertPayment(tx, { orderId: order.id, amount: paymentAmount })
+			await paymentRepository.create(tx, { orderId: order.id, amount: paymentAmount })
 		}
 
 		// корзина очищена после оформления
-		await clearCart(tx, cart.id)
+		await cartRepository.clear(tx, cart.id)
 
 		return order.id
 	})
@@ -157,7 +152,7 @@ export async function repeatOrder(orderId: string): Promise<ActionResult<{ added
 	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(orderId)) return { data: null, error: 'Заказ не найден' }
 
-	const details = await getOrderById(orderId)
+	const details = await orderRepository.findById(orderId)
 	if (!details) return { data: null, error: 'Заказ не найден' }
 
 	const cart = await getOrCreateCart()
@@ -166,7 +161,7 @@ export async function repeatOrder(orderId: string): Promise<ActionResult<{ added
 	await db.transaction(async (tx) => {
 		for (const item of details.items) {
 			if (!item.productId) continue // товар удалён из каталога — повторить позицию нельзя
-			await bumpCartItem(tx, cart.id, item.productId, item.qty)
+			await cartRepository.bump(tx, cart.id, item.productId, item.qty)
 			added += 1
 		}
 	})

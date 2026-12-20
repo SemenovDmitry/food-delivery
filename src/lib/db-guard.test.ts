@@ -6,13 +6,15 @@ import { describe, expect, it } from 'vitest'
 /**
  * Гвард слоя данных: сырые вызовы drizzle (`db.<op>` / `tx.<op>` для
  * select/insert/update/delete/execute) разрешены ТОЛЬКО в `src/queries/**`
- * (слой запросов) и `src/db/**` (движок + сидер). Любая новая сырая цепочка
- * в lib/actions/components = падение этого теста: вынести в именованный
- * примитив queries/* рядом с родственными.
+ * (репозитории) и `src/db/**` (движок + сидер). Любая новая сырая цепочка
+ * в lib/actions/components = падение этого теста: вынести в метод
+ * репозитория queries/* рядом с родственными (словарь — GLOSSARY
+ * «Именование запросов»).
  *
  * `db.transaction` НЕ флагается — владелец операции легально открывает
- * транзакцию у себя, а тело зовёт примитивы (прецедент bumpCartItem /
- * timeoutExpiredOrder: tx-примитив принимает executor первым параметром).
+ * транзакцию у себя, а тело зовёт методы репозиториев (прецедент
+ * cartRepository.bump / paymentRepository.cancelTimedOut: метод принимает
+ * tx: DbExecutor первым параметром).
  */
 
 const EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.mjs', '.js'])

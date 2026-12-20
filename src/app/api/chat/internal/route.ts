@@ -4,7 +4,7 @@ import { checkThreadAccess } from '@/lib/chat'
 import { env } from '@/lib/env'
 import { chatMessageTextSchema } from '@/lib/schemas/chat'
 import type { ChatInternalRequest, ChatInternalResponse } from '@/lib/ws-protocol'
-import { insertMessage, markThreadRead } from '@/queries/chat'
+import { chatRepository } from '@/queries/chat'
 
 /**
  * Служебный релей-приёмник WS-шлюза (§5.22, Q9): только шлюз — по общему
@@ -57,11 +57,14 @@ export async function POST(request: Request): Promise<Response> {
 
 	// Сторона read и направление send выводятся из identity
 	if (body.action === 'read') {
-		await markThreadRead(body.threadId, body.identity.kind === 'operator' ? 'operator' : 'customer')
+		await chatRepository.markRead(
+			body.threadId,
+			body.identity.kind === 'operator' ? 'operator' : 'customer',
+		)
 		return Response.json({ ok: true } satisfies ChatInternalResponse)
 	}
 
-	const message = await insertMessage({
+	const message = await chatRepository.createMessage({
 		threadId: body.threadId,
 		direction: body.identity.kind === 'operator' ? 'operator' : 'customer',
 		senderId: body.identity.kind === 'guest' ? null : body.identity.userId,

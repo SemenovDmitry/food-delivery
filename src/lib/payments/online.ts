@@ -1,5 +1,5 @@
 import { db } from '@/db'
-import { findPaymentIdByOrderId, markPaymentProcessing } from '@/queries/payments'
+import { paymentRepository } from '@/queries/payments'
 import { getPaymentProvider } from './index'
 import type { InitiateResult } from './types'
 
@@ -29,7 +29,7 @@ export async function startOnlinePayment(input: {
 	/** Выбранный банк (confirm-роут); createOrder инициирует без банка (Q6) */
 	providerCode?: string
 }): Promise<StartOutcome> {
-	const paymentId = await findPaymentIdByOrderId(input.orderId)
+	const paymentId = await paymentRepository.findIdByOrderId(input.orderId)
 	if (!paymentId) return { kind: 'conflict' }
 
 	let initiated: InitiateResult
@@ -42,7 +42,7 @@ export async function startOnlinePayment(input: {
 		return { kind: 'provider-failed' }
 	}
 
-	const updated = await markPaymentProcessing(db, paymentId, {
+	const updated = await paymentRepository.markProcessing(db, paymentId, {
 		provider: input.providerCode,
 		externalId: initiated.externalId,
 	})

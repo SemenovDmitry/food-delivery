@@ -5,13 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatPrice } from '@/lib/format'
 import { getSession } from '@/lib/session'
 import type { UserOrder } from '@/queries/orders'
-import { getActiveOrders } from '@/queries/orders'
+import { orderRepository } from '@/queries/orders'
 
 export async function ActiveOrdersSection() {
 	const session = await getSession()
 	if (!session) return null
 
-	const active = await getActiveOrders(session.user.id)
+	const active = await orderRepository.listActive(session.user.id)
 	if (active.length === 0) return null
 
 	return (

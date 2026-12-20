@@ -4,7 +4,7 @@ import { CheckoutForm } from '@/components/shop/checkout-form'
 import { Skeleton } from '@/components/ui/skeleton'
 import { loadCartViewData } from '@/lib/cart-view-data'
 import { enforceNotBlocked, getSession } from '@/lib/session'
-import { hasActivePaymentProvider } from '@/queries/payments'
+import { paymentMethodRepository } from '@/queries/payments'
 
 type CheckoutPageProps = PageProps<'/checkout'>
 
@@ -40,7 +40,7 @@ async function CheckoutContent({
 
 	// «Онлайн-оплата» показывается при ≥1 активном провайдере (этап 9, Q20):
 	// оба выключены → в форме остаётся только «При получении» (мягкая деградация)
-	const hasActiveProviders = await hasActivePaymentProvider()
+	const hasActiveProviders = await paymentMethodRepository.hasActive()
 
 	return (
 		<CheckoutForm
