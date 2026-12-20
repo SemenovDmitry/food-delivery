@@ -3,12 +3,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { TextField } from '@/components/ui/text-field'
 import { saveDeliverySettings } from '@/lib/actions/settings'
 import { formatPrice } from '@/lib/format'
 import {
@@ -30,12 +29,11 @@ export function DeliverySettingsForm({
 }) {
 	const router = useRouter()
 	const [isPending, startTransition] = useTransition()
-	const {
-		register,
-		handleSubmit,
-		watch,
-		formState: { errors },
-	} = useForm<DeliverySettingsFormInput, unknown, DeliverySettingsFormValues>({
+	const { handleSubmit, watch, control } = useForm<
+		DeliverySettingsFormInput,
+		unknown,
+		DeliverySettingsFormValues
+	>({
 		resolver: zodResolver(deliverySettingsSchema),
 		mode: 'onTouched',
 		defaultValues: {
@@ -64,44 +62,42 @@ export function DeliverySettingsForm({
 			<CardContent>
 				<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
 					<div className='grid max-w-lg gap-5 sm:grid-cols-2'>
-						<div className='flex flex-col gap-1.5'>
-							<Label htmlFor='settings-fee'>Стоимость доставки, ₽</Label>
-							<Input
-								id='settings-fee'
-								type='number'
-								step='0.01'
-								min='0'
-								inputMode='decimal'
-								aria-invalid={errors.deliveryFeeRubles ? true : undefined}
-								aria-describedby={errors.deliveryFeeRubles ? 'settings-fee-error' : undefined}
-								{...register('deliveryFeeRubles')}
-							/>
-							{errors.deliveryFeeRubles && (
-								<p id='settings-fee-error' className='text-sm text-destructive'>
-									{errors.deliveryFeeRubles.message}
-								</p>
+						<Controller
+							control={control}
+							name='deliveryFeeRubles'
+							render={({ field, fieldState }) => (
+								<TextField
+									label='Стоимость доставки, ₽'
+									type='number'
+									step='0.01'
+									min='0'
+									inputMode='decimal'
+									value={field.value == null ? '' : String(field.value)}
+									onChange={field.onChange}
+									onBlur={field.onBlur}
+									ref={field.ref}
+									error={fieldState.error}
+								/>
 							)}
-						</div>
-						<div className='flex flex-col gap-1.5'>
-							<Label htmlFor='settings-threshold'>Бесплатная доставка от, ₽</Label>
-							<Input
-								id='settings-threshold'
-								type='number'
-								step='0.01'
-								min='0'
-								inputMode='decimal'
-								aria-invalid={errors.freeDeliveryThresholdRubles ? true : undefined}
-								aria-describedby={
-									errors.freeDeliveryThresholdRubles ? 'settings-threshold-error' : undefined
-								}
-								{...register('freeDeliveryThresholdRubles')}
-							/>
-							{errors.freeDeliveryThresholdRubles && (
-								<p id='settings-threshold-error' className='text-sm text-destructive'>
-									{errors.freeDeliveryThresholdRubles.message}
-								</p>
+						/>
+						<Controller
+							control={control}
+							name='freeDeliveryThresholdRubles'
+							render={({ field, fieldState }) => (
+								<TextField
+									label='Бесплатная доставка от, ₽'
+									type='number'
+									step='0.01'
+									min='0'
+									inputMode='decimal'
+									value={field.value == null ? '' : String(field.value)}
+									onChange={field.onChange}
+									onBlur={field.onBlur}
+									ref={field.ref}
+									error={fieldState.error}
+								/>
 							)}
-						</div>
+						/>
 					</div>
 					<p className='text-sm text-muted-foreground'>
 						Превью: доставка{' '}
