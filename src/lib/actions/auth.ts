@@ -7,9 +7,9 @@ import { auth } from '@/lib/auth'
 import { CART_COOKIE } from '@/lib/cart'
 import { authPhoneSchema, linkEmailSchema } from '@/lib/schemas/auth'
 import { getSession } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { cartRepository } from '@/queries/carts'
 import { userRepository } from '@/queries/users'
+import type { ActionResult } from '@/types/action-result'
 
 /**
  * SMS-OTP через better-auth (server-to-server). Проверки существования номера —

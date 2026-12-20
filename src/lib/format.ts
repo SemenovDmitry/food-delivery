@@ -1,4 +1,3 @@
-import type { OrderStatus } from '@/db/schema'
 import type { PromoDiscountType } from '@/lib/constants'
 
 /** Копейки → рубли (GLOSSARY «Копейка»: вывод только через formatPrice) */
@@ -56,17 +55,4 @@ export function plural(n: number, one: string, few: string, many: string): strin
 	if (mod10 === 1 && mod100 !== 11) return one
 	if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
 	return many
-}
-
-/** Статус — текстом, не только цветом (a11y-чек-лист) */
-export const STATUS_LABELS: Record<OrderStatus, string> = {
-	created: 'Создан',
-	preparing: 'Готовится',
-	ready: 'Готов',
-	in_delivery: 'В доставке',
-	delivered: 'Доставлен',
-	picked_up: 'Выдан',
-	cancelled_by_customer: 'Отменён клиентом',
-	cancelled_by_vendor: 'Отменён заведением (не принят)',
-	cancelled_by_timeout: 'Отменён: не оплачен',
 }

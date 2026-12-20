@@ -18,10 +18,10 @@ import type { CheckoutFormValues } from '@/lib/schemas/checkout'
 import { checkoutFormSchema } from '@/lib/schemas/checkout'
 import { enforceNotBlocked, getSession, requireAdmin } from '@/lib/session'
 import { getDeliverySettings } from '@/lib/settings'
-import type { ActionResult } from '@/lib/types'
 import { cartRepository } from '@/queries/carts'
 import { orderRepository } from '@/queries/orders'
 import { paymentMethodRepository, paymentRepository } from '@/queries/payments'
+import type { ActionResult } from '@/types/action-result'
 
 export type CreateOrderPayload = CheckoutFormValues
 

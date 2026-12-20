@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { applyPromoCode, removePromoCode } from '@/lib/actions/cart'
-import type { CartLineData, CartPromoData } from '@/lib/cart-types'
 import { formatPrice } from '@/lib/format'
 import { calcDiscount } from '@/lib/promo'
+import type { CartLineData, CartPromoData } from '@/types/cart'
 
 type PromoBlockProps = {
 	activePromo: CartPromoData | null

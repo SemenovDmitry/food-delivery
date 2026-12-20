@@ -2,7 +2,7 @@ import type { Fulfillment } from '@/lib/order-timeline'
 
 /**
  * Правила доставки (гриллинг этапа 1, Q17–Q18) — чистая функция БЕЗ 'server-only':
- * используется и в createOrder (истина), и в клиентском preview (computeTotals).
+ * используется и в createOrder (истина), и в клиентском preview (computeCartTotals).
  * Тип Fulfillment — реэкспорт канона (order-timeline.ts, этап 15: было два
  * объявления — order-timeline.ts:44 и delivery.ts:7).
  */

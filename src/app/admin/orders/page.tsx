@@ -17,7 +17,8 @@ import {
 	TableRow,
 } from '@/components/ui/table'
 import { ORDER_STATUSES, type OrderStatus } from '@/db/schema'
-import { formatDateTime, formatPrice, STATUS_LABELS } from '@/lib/format'
+import { formatDateTime, formatPrice } from '@/lib/format'
+import { STATUS_LABELS } from '@/lib/order-timeline'
 import {
 	type OrdersStatusFilter,
 	ordersListParamsSchema,

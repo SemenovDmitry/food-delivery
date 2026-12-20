@@ -1,7 +1,7 @@
 import type { Promotion } from '@/db/schema'
-import type { CartLineData, CartPromoData } from '@/lib/cart-types'
 import type { DeliverySettings } from '@/lib/delivery'
 import type { MenuProduct } from '@/queries/menu'
+import type { CartLineData, CartPromoData } from '@/types/cart'
 
 /**
  * Мок-фикстуры сторей (этап 13, тикет 02) — сериализуемые данные без

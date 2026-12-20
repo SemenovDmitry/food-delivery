@@ -8,8 +8,8 @@ import {
 	deliverySettingsServerSchema,
 } from '@/lib/schemas/settings'
 import { requireAdminOnly } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { settingsRepository } from '@/queries/settings'
+import type { ActionResult } from '@/types/action-result'
 
 export async function saveDeliverySettings(
 	values: DeliverySettingsFormValues,

@@ -3,7 +3,7 @@ import { ORDER_STATUSES } from '@/db/schema'
 
 /**
  * Константы жизненного цикла заказа (этап 4) — единый источник для трекера,
- * action'а отмены и карточек главной. Паттерн cart-totals: без server-only.
+ * action'а отмены и карточек главной. Паттерн compute-cart-totals: без server-only.
  * Историю смен статусов пишет order_status_events (пишатели: createOrder,
  * cancelOrder, этап 5, этап 10) — цепочка шагов в UI заменена бейджем
  * (этап 4-бис, 2026-11-16), времена шагов из events пригодятся,
@@ -29,6 +29,19 @@ export const TERMINAL_STATUSES: readonly OrderStatus[] = [
 
 /** Клиент может отменить, пока кухня не закончила; сервер повторно проверяет в транзакции (Q12) */
 export const CANCELLABLE_STATUSES: readonly OrderStatus[] = ['created', 'preparing']
+
+/** Статус — текстом, не только цветом (a11y-чек-лист) */
+export const STATUS_LABELS: Record<OrderStatus, string> = {
+	created: 'Создан',
+	preparing: 'Готовится',
+	ready: 'Готов',
+	in_delivery: 'В доставке',
+	delivered: 'Доставлен',
+	picked_up: 'Выдан',
+	cancelled_by_customer: 'Отменён клиентом',
+	cancelled_by_vendor: 'Отменён заведением (не принят)',
+	cancelled_by_timeout: 'Отменён: не оплачен',
+}
 
 /** status — text-колонка: кривое значение из БД не роняет UI (ревью S7) */
 export function isOrderStatus(value: string): value is OrderStatus {

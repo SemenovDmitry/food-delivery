@@ -7,8 +7,8 @@ import { db } from '@/db'
 import { invalidateMenu, uuidOrError } from '@/lib/actions/kit'
 import { imageUrlFor, S3_BUCKET, s3Client } from '@/lib/s3'
 import { requireAdmin } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { productRepository } from '@/queries/products'
+import type { ActionResult } from '@/types/action-result'
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const

@@ -1,5 +1,4 @@
 import type { OrderStatus } from '@/db/schema'
-import { STATUS_LABELS } from '@/lib/format'
 import {
 	cancelPath,
 	fulfillmentOf,
@@ -7,6 +6,7 @@ import {
 	isTerminalStatus,
 	kitchenGated,
 	nextStatuses,
+	STATUS_LABELS,
 } from '@/lib/order-timeline'
 
 /**

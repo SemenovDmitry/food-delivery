@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ORDER_STATUSES } from '@/db/schema'
 import {
 	ACTIVE_STATUSES,
 	CANCELLABLE_STATUSES,
@@ -8,6 +9,7 @@ import {
 	isOrderStatus,
 	isTerminalStatus,
 	nextStatuses,
+	STATUS_LABELS,
 	TERMINAL_STATUSES,
 } from './order-timeline'
 
@@ -168,5 +170,14 @@ describe('cancelPath — матрица легальности отмены (э�
 			data: null,
 			error: 'Оплаченный заказ отменить нельзя',
 		})
+	})
+})
+
+describe('STATUS_LABELS — статус текстом, не только цветом (a11y §7)', () => {
+	it('лейбл на каждый статус из ORDER_STATUSES', () => {
+		for (const status of ORDER_STATUSES) {
+			expect(STATUS_LABELS[status], `нет лейбла для ${status}`).toBeTruthy()
+		}
+		expect(Object.keys(STATUS_LABELS)).toHaveLength(ORDER_STATUSES.length)
 	})
 })

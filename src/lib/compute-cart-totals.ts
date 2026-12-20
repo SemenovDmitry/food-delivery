@@ -1,4 +1,4 @@
-import type { CartLineData, CartPromoData, DeliverySettingsData } from './cart-types'
+import type { CartLineData, CartPromoData, DeliverySettingsData } from '@/types/cart'
 import type { Fulfillment } from './delivery'
 import { deliveryFeeFor } from './delivery'
 import { calcDiscount } from './promo'
@@ -11,7 +11,7 @@ type CartTotals = {
 	total: number
 }
 
-export function computeTotals(
+export function computeCartTotals(
 	lines: readonly CartLineData[],
 	promo: CartPromoData | null,
 	fulfillment: Fulfillment,

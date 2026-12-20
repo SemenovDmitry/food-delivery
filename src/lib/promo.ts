@@ -1,6 +1,6 @@
 import type { Promotion } from '@/db/schema'
-import type { CartLine } from '@/lib/cart-types'
 import { formatPrice } from '@/lib/format'
+import type { CartLine } from '@/types/cart'
 
 /**
  * Чистые функции скидки/окна — БЕЗ 'server-only': используются и на сервере

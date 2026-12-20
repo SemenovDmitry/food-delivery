@@ -13,10 +13,10 @@ import {
 	type OrderCanceller,
 } from '@/lib/order-timeline'
 import { getPaymentProvider } from '@/lib/payments'
-import type { ActionResult } from '@/lib/types'
 import { notificationRepository } from '@/queries/notifications'
 import { orderRepository } from '@/queries/orders'
 import { paymentRepository } from '@/queries/payments'
+import type { ActionResult } from '@/types/action-result'
 
 const log = logger.child({ component: 'order-transition' })
 

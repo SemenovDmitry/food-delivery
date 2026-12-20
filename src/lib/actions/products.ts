@@ -6,9 +6,9 @@ import { plural } from '@/lib/format'
 import { isUuid } from '@/lib/id'
 import { type ProductFormValues, productServerSchema } from '@/lib/schemas/product'
 import { requireAdmin } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { categoryRepository } from '@/queries/categories'
 import { productRepository } from '@/queries/products'
+import type { ActionResult } from '@/types/action-result'
 
 /**
  * CRUD товаров (этап 5, Q16/Q26). Мутации инвалидируют витрину —

@@ -321,7 +321,7 @@ Next.js 16.4.6 (App Router, Turbopack, Cache Components, Partial Prefetching, Re
 Фактический состав — источник правды в репозитории, не в этом файле (исторический снимок этапа 0 — история git до `4624a23`; в живой документ не переносить — осадок, §10). Навигация по новым модулям:
 
 - Схема и доменные перечисления — `src/db/schema.ts`; правила скидки/доставки — `lib/promo.ts` + `lib/delivery.ts` (единые для сервера и клиента); таймлайн и константы статусов (`buildTimeline`, `ACTIVE/TERMINAL/CANCELLABLE`) — `lib/order-timeline.ts` (этап 4); формы — `lib/schemas/` (react-hook-form + zod, тип = `z.infer`)
-- Queries — `queries/`, server actions — `lib/actions/` (`ActionResult`; `cancelOrder` — этап 4), общие типы корзины — `lib/cart-types.ts`, клиентский пересчёт тоталов — `lib/cart-totals.ts`
+- Queries — `queries/`, server actions — `lib/actions/` (`ActionResult` — `types/action-result.ts`; `cancelOrder` — этап 4), общие типы корзины — `types/cart.ts`, клиентский пересчёт тоталов — `lib/compute-cart-totals.ts`
 - Магазин — `components/shop/` (cart-badge, cart-interactive, promo-block, checkout-form, counter, order-totals, order-tracker, active-orders-card, status-badge и др.); маршруты — `src/app/**` (cart/checkout/orders — этап 1; promo, api/promotions — этап 2; api/orders/[id] — этап 4)
 - Ops (этап 11) — env: `lib/env.ts` (серверный `env`, tiers в `LENIENT_FALLBACKS`, `IS_BUILD`); логи: `lib/logger.ts` (sink в `error_events`) + `lib/request-id.ts` (`getRequestId`); health: `app/api/health/route.ts`; entrypoint: `scripts/migrate.mjs` + `scripts/backup-db.sh`; логгер шлюза — `ws-gateway/src/logger.ts` (без sink)
 

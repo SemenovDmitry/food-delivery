@@ -1,7 +1,7 @@
 import { revalidatePath, updateTag } from 'next/cache'
 import type { ZodType } from 'zod'
 import { isUuid } from '@/lib/id'
-import type { ActionResult } from '@/lib/types'
+import type { ActionResult } from '@/types/action-result'
 
 export function parseOrError<T>(
 	schema: ZodType<T>,

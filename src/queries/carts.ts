@@ -2,8 +2,8 @@ import { and, asc, eq } from 'drizzle-orm'
 import { type DbExecutor, db } from '@/db'
 import type { Cart } from '@/db/schema'
 import { cartItems, carts, products } from '@/db/schema'
-import type { CartLine } from '@/lib/cart-types'
 import { MAX_QTY } from '@/lib/constants'
+import type { CartLine } from '@/types/cart'
 
 /**
  * Корзина и её позиции. Записи принимают tx: DbExecutor первым параметром —

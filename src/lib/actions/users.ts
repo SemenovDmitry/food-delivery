@@ -3,8 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { requireAdmin } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { userRepository } from '@/queries/users'
+import type { ActionResult } from '@/types/action-result'
 
 async function withTarget(userId: string, selfId: string): Promise<{ error: string | null }> {
 	// user.id — text better-auth (§5.21): не uuid, гард только на пустоту

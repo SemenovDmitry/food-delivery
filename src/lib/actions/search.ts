@@ -1,7 +1,7 @@
 'use server'
 
-import type { ActionResult } from '@/lib/types'
 import { menuRepository } from '@/queries/menu'
+import type { ActionResult } from '@/types/action-result'
 
 export type SearchProduct = {
 	id: string

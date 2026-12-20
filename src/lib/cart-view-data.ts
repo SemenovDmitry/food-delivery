@@ -2,13 +2,13 @@ import 'server-only'
 
 import type { Promotion } from '@/db/schema'
 import { findCurrentCart } from '@/lib/cart'
-import type { CartLine, CartLineData, CartPromoData, DeliverySettingsData } from '@/lib/cart-types'
 import { formatPrice } from '@/lib/format'
 import { promoStateReason } from '@/lib/promo'
 import { getDeliverySettings } from '@/lib/settings'
 import { cartRepository } from '@/queries/carts'
 import { categoryRepository } from '@/queries/categories'
 import { promotionRepository } from '@/queries/promotions'
+import type { CartLine, CartLineData, CartPromoData, DeliverySettingsData } from '@/types/cart'
 
 export type CartViewData = {
 	lines: CartLineData[]

@@ -4,8 +4,8 @@ import { db } from '@/db'
 import { invalidatePromos, parseOrError, uuidOrError } from '@/lib/actions/kit'
 import { type PromotionFormValues, promotionServerSchema } from '@/lib/schemas/promotion'
 import { requireAdmin } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { promotionRepository } from '@/queries/promotions'
+import type { ActionResult } from '@/types/action-result'
 
 /**
  * CRUD акций (этап 5, Q9): удаление разрешено — FK orders.promoId/carts.promoId

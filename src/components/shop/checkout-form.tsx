@@ -21,10 +21,10 @@ import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { createOrder } from '@/lib/actions/orders'
-import { computeTotals } from '@/lib/cart-totals'
-import type { CartLineData, CartPromoData, DeliverySettingsData } from '@/lib/cart-types'
+import { computeCartTotals } from '@/lib/compute-cart-totals'
 import { formatPrice } from '@/lib/format'
 import { type CheckoutFormValues, checkoutFormSchema } from '@/lib/schemas/checkout'
+import type { CartLineData, CartPromoData, DeliverySettingsData } from '@/types/cart'
 
 type CheckoutFormProps = {
 	lines: CartLineData[]
@@ -69,7 +69,7 @@ export function CheckoutForm({
 
 	const fulfillment = watch('fulfillment')
 	const isPickup = fulfillment === 'pickup'
-	const totals = computeTotals(lines, activePromo, fulfillment, delivery)
+	const totals = computeCartTotals(lines, activePromo, fulfillment, delivery)
 	const empty = lines.length === 0
 
 	const onSubmit = handleSubmit(async (values) => {

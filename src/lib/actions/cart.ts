@@ -8,10 +8,10 @@ import { isUuid } from '@/lib/id'
 import { calcDiscount, isPromoInWindow, toCalcLines } from '@/lib/promo'
 import { type AddToCartInput, addToCartInputSchema, CART_INPUT_ERRORS } from '@/lib/schemas/cart'
 import { enforceNotBlocked } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { cartRepository } from '@/queries/carts'
 import { productRepository } from '@/queries/products'
 import { promotionRepository } from '@/queries/promotions'
+import type { ActionResult } from '@/types/action-result'
 
 export async function addToCart(
 	input: AddToCartInput,

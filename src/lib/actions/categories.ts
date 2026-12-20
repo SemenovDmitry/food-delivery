@@ -5,9 +5,9 @@ import { invalidateMenu, parseOrError, positiveIntOrError } from '@/lib/actions/
 import { plural } from '@/lib/format'
 import { type CategoryFormValues, categoryFormSchema } from '@/lib/schemas/category'
 import { requireAdmin } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { categoryRepository } from '@/queries/categories'
 import { productRepository } from '@/queries/products'
+import type { ActionResult } from '@/types/action-result'
 
 /**
  * CRUD категорий (этап 5, Q17). Все мутации инвалидируют кеш витрины —

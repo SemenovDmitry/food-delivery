@@ -10,10 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { removeFromCart, setQty } from '@/lib/actions/cart'
-import { computeTotals } from '@/lib/cart-totals'
-import type { CartLineData, CartPromoData, DeliverySettingsData } from '@/lib/cart-types'
+import { computeCartTotals } from '@/lib/compute-cart-totals'
 import type { Fulfillment } from '@/lib/delivery'
 import { formatPrice } from '@/lib/format'
+import type { CartLineData, CartPromoData, DeliverySettingsData } from '@/types/cart'
 
 import { PromoBlock } from './promo-block'
 
@@ -46,8 +46,8 @@ export function CartInteractive({
 		.map((line) => ({ ...line, qty: qtyMap[line.productId] ?? line.qty }))
 		.filter((line) => line.qty > 0)
 
-	// Тоталы из optimistic-количеств — computeTotals, та же формула, что и на сервере
-	const totals = computeTotals(visibleLines, activePromo, fulfillment, delivery)
+	// Тоталы из optimistic-количеств — computeCartTotals, та же формула, что и на сервере
+	const totals = computeCartTotals(visibleLines, activePromo, fulfillment, delivery)
 	const isPickup = fulfillment === 'pickup'
 	const empty = visibleLines.length === 0
 

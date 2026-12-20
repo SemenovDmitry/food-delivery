@@ -1,8 +1,7 @@
 import { cn } from 'cn'
 import { Badge } from '@/components/ui/badge'
 import type { OrderStatus } from '@/db/schema'
-import { STATUS_LABELS } from '@/lib/format'
-import { isOrderStatus } from '@/lib/order-timeline'
+import { isOrderStatus, STATUS_LABELS } from '@/lib/order-timeline'
 
 const STATUS_CLASSES: Record<OrderStatus, string> = {
 	created: 'border-status-info/30 bg-status-info/10 text-status-info',

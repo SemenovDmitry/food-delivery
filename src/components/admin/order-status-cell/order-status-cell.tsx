@@ -12,8 +12,7 @@ import {
 } from '@/components/ui/select'
 import type { OrderStatus } from '@/db/schema'
 import { updateOrderStatus } from '@/lib/actions/orders'
-import { STATUS_LABELS } from '@/lib/format'
-import { isOrderStatus } from '@/lib/order-timeline'
+import { isOrderStatus, STATUS_LABELS } from '@/lib/order-timeline'
 import { adminStatusOptions } from '@/lib/order-view'
 
 export function OrderStatusCell({

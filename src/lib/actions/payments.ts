@@ -3,8 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { requireAdminOnly } from '@/lib/session'
-import type { ActionResult } from '@/lib/types'
 import { paymentMethodRepository } from '@/queries/payments'
+import type { ActionResult } from '@/types/action-result'
 
 export async function setPaymentMethodActive(
 	code: string,
