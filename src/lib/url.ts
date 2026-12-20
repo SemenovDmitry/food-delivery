@@ -1,8 +1,3 @@
-/**
- * URL со строкой запроса из плоских значений (замена adminListHref, 2026-12-18):
- * кодирование — URLSearchParams, `undefined` — параметр опускается, число —
- * String(). Патч-семантики нет: параметры передаются все, строится с нуля.
- */
 export function toQueryString(
 	base: string,
 	params: Record<string, string | number | undefined>,

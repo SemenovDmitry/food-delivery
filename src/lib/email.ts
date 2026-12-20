@@ -11,10 +11,6 @@ type SendEmailArgs = {
 	html?: string
 }
 
-/**
- * Email-транспорт: SMTP → Mailpit в dev (UI :8025).
- * Без `SMTP_HOST` (пусто/не задано — env-схема даёт undefined) — консоль-заглушка (§5.15).
- */
 export async function sendEmail({ to, subject, text, html }: SendEmailArgs): Promise<void> {
 	const host = env.SMTP_HOST
 	if (!host) {

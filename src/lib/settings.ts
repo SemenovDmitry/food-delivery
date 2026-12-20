@@ -6,12 +6,6 @@ import { settingsRepository } from '@/queries/settings'
 
 const DELIVERY_KEYS = ['delivery_fee', 'free_delivery_threshold'] as const
 
-/**
- * Настройки доставки из таблицы settings (этап 1, гриллинг 2026-11-15).
- * Отсутствующие/битые ключи — fallback на константы. Динамическое чтение
- * без 'use cache': значения нужны createOrder на каждый заказ. Этап 5
- * добавит админ-форму — источник значений меняется здесь, callers нет.
- */
 export async function getDeliverySettings(): Promise<DeliverySettings> {
 	const rows = await settingsRepository.listByKeys(DELIVERY_KEYS)
 
