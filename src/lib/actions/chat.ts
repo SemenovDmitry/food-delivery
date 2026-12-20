@@ -2,17 +2,12 @@
 
 import { cookies } from 'next/headers'
 
-import {
-	CHAT_COOKIE,
-	getOperatorThreads,
-	getThreadHistory,
-	getUnreadForCustomer,
-	toBroadcastMessage,
-} from '@/lib/chat'
+import { CHAT_COOKIE, getUnreadForCustomer } from '@/lib/chat'
 import { isUuid } from '@/lib/id'
 import { enforceNotBlocked, getSession, requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 import type { ChatBroadcastMessage } from '@/lib/ws-protocol'
+import { getOperatorThreads, getThreadHistory, toBroadcastMessage } from '@/queries/chat'
 
 /**
  * Бейдж непрочитанных при закрытом виджете (Q3): клиент поллит 30 с,

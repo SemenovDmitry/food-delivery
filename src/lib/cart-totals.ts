@@ -3,22 +3,14 @@ import type { Fulfillment } from './delivery'
 import { deliveryFeeFor } from './delivery'
 import { calcDiscount } from './promo'
 
-export type CartTotals = {
+type CartTotals = {
 	subtotal: number
 	discountAmount: number
 	deliveryCost: number
-	/** порог бесплатной доставки пройден (для подсказки на /cart) */
 	deliveryFree: boolean
 	total: number
 }
 
-/**
- * Клиентский пересчёт тоталов для мгновенной реакции (/cart и /checkout):
- * та же calcDiscount и та же deliveryFeeFor, что и на сервере — расхождений
- * нет по построению. Финальные суммы всегда решает createOrder.
- * Промо, невалидное по состоянию (isActive/окно → stateReason), в скидку
- * не попадает (ревью этапа 1, C1).
- */
 export function computeTotals(
 	lines: readonly CartLineData[],
 	promo: CartPromoData | null,

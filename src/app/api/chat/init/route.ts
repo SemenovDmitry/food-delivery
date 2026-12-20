@@ -2,18 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { cookies } from 'next/headers'
 import type { ChatThread } from '@/db/schema'
 
-import {
-	CHAT_COOKIE,
-	CHAT_COOKIE_MAX_AGE,
-	getThreadHistory,
-	markRead,
-	resolveCustomerThread,
-	toBroadcastMessage,
-} from '@/lib/chat'
+import { CHAT_COOKIE, CHAT_COOKIE_MAX_AGE, resolveCustomerThread } from '@/lib/chat'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
 import { getRequestId } from '@/lib/request-id'
 import { getSession } from '@/lib/session'
+import { getThreadHistory, markThreadRead, toBroadcastMessage } from '@/queries/chat'
 
 const log = logger.child({ component: 'chat' })
 
@@ -46,7 +40,7 @@ export async function POST(): Promise<Response> {
 			})
 		}
 
-		await markRead(thread.id, 'customer')
+		await markThreadRead(thread.id, 'customer')
 		const history = await getThreadHistory(thread.id)
 
 		return Response.json(

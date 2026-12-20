@@ -3,7 +3,7 @@ import { connection } from 'next/server'
 import { Suspense } from 'react'
 
 import { ChatConsole } from '@/components/admin/chat-console'
-import { getOperatorThreads } from '@/lib/chat'
+import { getOperatorThreads } from '@/queries/chat'
 
 export const metadata: Metadata = { title: 'Чаты' }
 
