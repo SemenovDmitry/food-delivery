@@ -69,7 +69,6 @@ export function DeliverySettingsForm({ deliverySettings }: DeliverySettingsFormP
 									min='0'
 									inputMode='decimal'
 									{...field}
-									value={field.value == null ? '' : String(field.value)}
 									error={fieldState.error}
 								/>
 							)}
@@ -85,7 +84,6 @@ export function DeliverySettingsForm({ deliverySettings }: DeliverySettingsFormP
 									min='0'
 									inputMode='decimal'
 									{...field}
-									value={field.value == null ? '' : String(field.value)}
 									error={fieldState.error}
 								/>
 							)}
