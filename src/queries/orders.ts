@@ -1,8 +1,16 @@
 import type { SQL } from 'drizzle-orm'
 import { and, asc, count, desc, eq, inArray, lt, lte, ne, or } from 'drizzle-orm'
 
-import { type DbExecutor, db } from '@/db'
-import type { Order, OrderItem, OrderStatus, OrderStatusEvent, Promotion } from '@/db/schema'
+import { currentExecutor, db } from '@/db'
+import type {
+	NewOrder,
+	NewOrderItem,
+	Order,
+	OrderItem,
+	OrderStatus,
+	OrderStatusEvent,
+	Promotion,
+} from '@/db/schema'
 import { orderItems, orderStatusEvents, orders, promotions } from '@/db/schema'
 import { ACTIVE_STATUSES, isOrderStatus, TERMINAL_STATUSES } from '@/lib/order-timeline'
 import type { OrdersStatusFilter } from '@/lib/schemas/admin-list'
@@ -164,7 +172,8 @@ export const orderRepository = {
 		return order ?? null
 	},
 
-	async findStatus(orderId: string, tx: DbExecutor = db): Promise<string | null> {
+	async findStatus(orderId: string): Promise<string | null> {
+		const tx = currentExecutor()
 		const [row] = await tx
 			.select({ status: orders.status })
 			.from(orders)
@@ -172,23 +181,19 @@ export const orderRepository = {
 		return row?.status ?? null
 	},
 
-	async create(values: typeof orders.$inferInsert, tx: DbExecutor = db): Promise<{ id: string }> {
+	async create(values: NewOrder): Promise<{ id: string }> {
+		const tx = currentExecutor()
 		const [order] = await tx.insert(orders).values(values).returning({ id: orders.id })
 		return order
 	},
 
-	async createItems(
-		values: (typeof orderItems.$inferInsert)[],
-		tx: DbExecutor = db,
-	): Promise<void> {
+	async createItems(values: NewOrderItem[]): Promise<void> {
+		const tx = currentExecutor()
 		await tx.insert(orderItems).values(values)
 	},
 
-	async createStatusEvent(
-		orderId: string,
-		status: OrderStatus,
-		tx: DbExecutor = db,
-	): Promise<void> {
+	async createStatusEvent(orderId: string, status: OrderStatus): Promise<void> {
+		const tx = currentExecutor()
 		await tx.insert(orderStatusEvents).values({ orderId, status })
 	},
 
@@ -197,8 +202,8 @@ export const orderRepository = {
 		from: string,
 		next: OrderStatus,
 		collectOnReceipt: boolean,
-		tx: DbExecutor = db,
 	): Promise<boolean> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(orders)
 			.set({
@@ -216,8 +221,8 @@ export const orderRepository = {
 		cancellableStatuses: readonly OrderStatus[],
 		nextStatus: OrderStatus,
 		opts?: { paidOnly?: boolean },
-		tx: DbExecutor = db,
 	): Promise<boolean> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(orders)
 			.set({ status: nextStatus, updatedAt: new Date() })

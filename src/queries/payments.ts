@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, lt, ne, notInArray } from 'drizzle-orm'
-import { type DbExecutor, db } from '@/db'
-import type { Order, Payment, PaymentMethod } from '@/db/schema'
+import { currentExecutor, db } from '@/db'
+import type { NewPayment, Order, Payment, PaymentMethod } from '@/db/schema'
 import { orders, paymentMethods, payments } from '@/db/schema'
 import { ACTIVE_STATUSES } from '@/lib/order-timeline'
 import { paymentWindowCutoff } from '@/lib/payments/window'
@@ -77,15 +77,16 @@ export const paymentRepository = {
 		return payment ?? null
 	},
 
-	async create(values: typeof payments.$inferInsert, tx: DbExecutor = db): Promise<void> {
+	async create(values: NewPayment): Promise<void> {
+		const tx = currentExecutor()
 		await tx.insert(payments).values(values)
 	},
 
 	async markProcessing(
 		paymentId: string,
 		values: { provider?: string; externalId?: string },
-		tx: DbExecutor = db,
 	): Promise<number> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(payments)
 			.set({
@@ -104,28 +105,32 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	async closeOfCancelled(paymentId: string, tx: DbExecutor = db): Promise<void> {
+	async closeOfCancelled(paymentId: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(payments)
 			.set({ status: 'cancelled', updatedAt: new Date() })
 			.where(and(eq(payments.id, paymentId), inArray(payments.status, ['created', 'processing'])))
 	},
 
-	async cancel(paymentId: string, tx: DbExecutor = db): Promise<void> {
+	async cancel(paymentId: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(payments)
 			.set({ status: 'cancelled', updatedAt: new Date() })
 			.where(eq(payments.id, paymentId))
 	},
 
-	async cancelForOrder(orderId: string, tx: DbExecutor = db): Promise<void> {
+	async cancelForOrder(orderId: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(payments)
 			.set({ status: 'cancelled', updatedAt: new Date() })
 			.where(eq(payments.orderId, orderId))
 	},
 
-	async markPaid(paymentId: string, tx: DbExecutor = db): Promise<number> {
+	async markPaid(paymentId: string): Promise<number> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(payments)
 			.set({ status: 'paid', updatedAt: new Date() })
@@ -134,7 +139,8 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	async markOrderPaid(orderId: string, tx: DbExecutor = db): Promise<number> {
+	async markOrderPaid(orderId: string): Promise<number> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(orders)
 			.set({ paymentStatus: 'paid', updatedAt: new Date() })
@@ -149,7 +155,8 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	async markFailed(paymentId: string, tx: DbExecutor = db): Promise<number> {
+	async markFailed(paymentId: string): Promise<number> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(payments)
 			.set({ status: 'failed', updatedAt: new Date() })
@@ -158,7 +165,8 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	async applyRefund(paymentId: string, tx: DbExecutor = db): Promise<number> {
+	async applyRefund(paymentId: string): Promise<number> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(payments)
 			.set({ status: 'refunded', updatedAt: new Date() })
@@ -167,28 +175,32 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	async markRefundCompleted(paymentId: string, tx: DbExecutor = db): Promise<void> {
+	async markRefundCompleted(paymentId: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(payments)
 			.set({ status: 'refunded', updatedAt: new Date() })
 			.where(and(eq(payments.id, paymentId), eq(payments.status, 'refunding')))
 	},
 
-	async markRefunding(paymentId: string, tx: DbExecutor = db): Promise<void> {
+	async markRefunding(paymentId: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(payments)
 			.set({ status: 'refunding', updatedAt: new Date() })
 			.where(and(eq(payments.id, paymentId), eq(payments.status, 'paid')))
 	},
 
-	async markOrderRefunded(orderId: string, tx: DbExecutor = db): Promise<void> {
+	async markOrderRefunded(orderId: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(orders)
 			.set({ paymentStatus: 'refunded', updatedAt: new Date() })
 			.where(and(eq(orders.id, orderId), eq(orders.paymentStatus, 'paid')))
 	},
 
-	async cancelTimedOut(orderId: string, tx: DbExecutor = db): Promise<boolean> {
+	async cancelTimedOut(orderId: string): Promise<boolean> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(orders)
 			.set({ status: 'cancelled_by_timeout', updatedAt: new Date() })
@@ -232,7 +244,8 @@ export const paymentMethodRepository = {
 		return await db.select().from(paymentMethods).orderBy(asc(paymentMethods.position))
 	},
 
-	async setActive(code: string, isActive: boolean, tx: DbExecutor = db): Promise<number> {
+	async setActive(code: string, isActive: boolean): Promise<number> {
+		const tx = currentExecutor()
 		const rows = await tx
 			.update(paymentMethods)
 			.set({ isActive })

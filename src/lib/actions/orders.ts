@@ -74,24 +74,21 @@ export async function createOrder(
 	const paymentAmount = subtotal - discountAmount + deliveryFee
 	let payUrl: string | undefined
 
-	const orderId = await withTransaction(async (tx) => {
-		const order = await orderRepository.create(
-			{
-				userId: session?.user.id ?? null,
-				customerName,
-				phone,
-				fulfillment,
-				address: fulfillment === 'delivery' ? address : null,
-				comment: comment || null,
-				promoId,
-				discountAmount,
-				deliveryFee,
-				status: 'created',
-				paymentStatus: 'pending',
-				paymentMethod,
-			},
-			tx,
-		)
+	const orderId = await withTransaction(async () => {
+		const order = await orderRepository.create({
+			userId: session?.user.id ?? null,
+			customerName,
+			phone,
+			fulfillment,
+			address: fulfillment === 'delivery' ? address : null,
+			comment: comment || null,
+			promoId,
+			discountAmount,
+			deliveryFee,
+			status: 'created',
+			paymentStatus: 'pending',
+			paymentMethod,
+		})
 
 		await orderRepository.createItems(
 			lines.map((line) => ({
@@ -101,21 +98,20 @@ export async function createOrder(
 				price: line.product.price,
 				qty: line.qty,
 			})),
-			tx,
 		)
 
 		// история статусов (этап 4, Q15a): первая строка — момент создания;
 		// писатели последующих смен — cancelOrder / этап 5 / этап 10
-		await orderRepository.createStatusEvent(order.id, 'created', tx)
+		await orderRepository.createStatusEvent(order.id, 'created')
 
 		// онлайн-оплата: строка payment рождается вместе с заказом (Q2 — одна
 		// на заказ); externalId допишет initiate после коммита
 		if (paymentMethod === 'online') {
-			await paymentRepository.create({ orderId: order.id, amount: paymentAmount }, tx)
+			await paymentRepository.create({ orderId: order.id, amount: paymentAmount })
 		}
 
 		// корзина очищена после оформления
-		await cartRepository.clear(cart.id, tx)
+		await cartRepository.clear(cart.id)
 
 		return order.id
 	})
@@ -161,10 +157,10 @@ export async function repeatOrder(orderId: string): Promise<ActionResult<{ added
 	const cart = await getOrCreateCart()
 
 	let added = 0
-	await withTransaction(async (tx) => {
+	await withTransaction(async () => {
 		for (const item of details.items) {
 			if (!item.productId) continue // товар удалён из каталога — повторить позицию нельзя
-			await cartRepository.bump(cart.id, item.productId, item.qty, tx)
+			await cartRepository.bump(cart.id, item.productId, item.qty)
 			added += 1
 		}
 	})

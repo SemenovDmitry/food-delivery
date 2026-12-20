@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm'
-import { type DbExecutor, db } from '@/db'
-import type { Notification } from '@/db/schema'
+import { currentExecutor, db } from '@/db'
+import type { NewNotification, Notification } from '@/db/schema'
 import { notifications } from '@/db/schema'
 
 export const notificationRepository = {
@@ -13,21 +13,24 @@ export const notificationRepository = {
 			.limit(limit)
 	},
 
-	async markSent(id: string, tx: DbExecutor = db): Promise<void> {
+	async markSent(id: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(notifications)
 			.set({ status: 'sent', updatedAt: new Date() })
 			.where(eq(notifications.id, id))
 	},
 
-	async markFailed(id: string, error: string, tx: DbExecutor = db): Promise<void> {
+	async markFailed(id: string, error: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(notifications)
 			.set({ status: 'failed', error, updatedAt: new Date() })
 			.where(eq(notifications.id, id))
 	},
 
-	async create(values: typeof notifications.$inferInsert, tx: DbExecutor = db): Promise<void> {
+	async create(values: NewNotification): Promise<void> {
+		const tx = currentExecutor()
 		await tx.insert(notifications).values(values)
 	},
 }

@@ -51,20 +51,17 @@ export async function createProduct(
 	// новый товар — в конец своей категории (Q26)
 	const last = await productRepository.lastPositionInCategory(data.categoryId)
 
-	const id = await withTransaction(async (tx) => {
-		const created = await productRepository.create(
-			{
-				categoryId: data.categoryId,
-				name: data.name,
-				description: data.description || null,
-				price: data.priceRubles,
-				type: data.type,
-				emoji: data.emoji,
-				isActive: data.isActive,
-				position: (last ?? -1) + 1,
-			},
-			tx,
-		)
+	const id = await withTransaction(async () => {
+		const created = await productRepository.create({
+			categoryId: data.categoryId,
+			name: data.name,
+			description: data.description || null,
+			price: data.priceRubles,
+			type: data.type,
+			emoji: data.emoji,
+			isActive: data.isActive,
+			position: (last ?? -1) + 1,
+		})
 
 		if (data.type === 'set' && data.components.length > 0) {
 			await productRepository.createSetItems(
@@ -73,7 +70,6 @@ export async function createProduct(
 					productId: component.productId,
 					qty: component.qty,
 				})),
-				tx,
 			)
 		}
 		return created.id
@@ -96,25 +92,21 @@ export async function updateProduct(
 	const refError = await validateReferences(data, id)
 	if (refError) return { data: null, error: refError }
 
-	await withTransaction(async (tx) => {
-		await productRepository.update(
-			id,
-			{
-				categoryId: data.categoryId,
-				name: data.name,
-				description: data.description || null,
-				price: data.priceRubles,
-				type: data.type,
-				emoji: data.emoji,
-				isActive: data.isActive,
-				updatedAt: new Date(),
-				// position не трогаем: порядок меняет только DnD (Q26)
-			},
-			tx,
-		)
+	await withTransaction(async () => {
+		await productRepository.update(id, {
+			categoryId: data.categoryId,
+			name: data.name,
+			description: data.description || null,
+			price: data.priceRubles,
+			type: data.type,
+			emoji: data.emoji,
+			isActive: data.isActive,
+			updatedAt: new Date(),
+			// position не трогаем: порядок меняет только DnD (Q26)
+		})
 
 		// состав пересоздаётся (паттерн сидера): уход из set — состав пустеет
-		await productRepository.deleteSetItems(id, tx)
+		await productRepository.deleteSetItems(id)
 		if (data.type === 'set' && data.components.length > 0) {
 			await productRepository.createSetItems(
 				data.components.map((component) => ({
@@ -122,7 +114,6 @@ export async function updateProduct(
 					productId: component.productId,
 					qty: component.qty,
 				})),
-				tx,
 			)
 		}
 	})
@@ -191,9 +182,9 @@ export async function reorderProducts(
 		return { data: null, error: 'Некорректный порядок товаров' }
 	}
 
-	await withTransaction(async (tx) => {
+	await withTransaction(async () => {
 		for (const [position, id] of ids.entries()) {
-			await productRepository.setPosition(id, position, tx)
+			await productRepository.setPosition(id, position)
 		}
 	})
 

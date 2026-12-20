@@ -1,8 +1,8 @@
 import { and, asc, count, desc, eq, ne } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import { connection } from 'next/server'
-import { type DbExecutor, db } from '@/db'
-import type { Promotion } from '@/db/schema'
+import { currentExecutor, db } from '@/db'
+import type { NewPromotion, Promotion } from '@/db/schema'
 import { categories, promotions } from '@/db/schema'
 import { filterPromosInWindow } from '@/lib/promo'
 
@@ -82,27 +82,24 @@ export const promotionRepository = {
 		}
 	},
 
-	async create(
-		values: typeof promotions.$inferInsert,
-		tx: DbExecutor = db,
-	): Promise<{ id: string }> {
+	async create(values: NewPromotion): Promise<{ id: string }> {
+		const tx = currentExecutor()
 		const [created] = await tx.insert(promotions).values(values).returning({ id: promotions.id })
 		return created
 	},
 
-	async update(
-		id: string,
-		values: Partial<typeof promotions.$inferInsert>,
-		tx: DbExecutor = db,
-	): Promise<void> {
+	async update(id: string, values: Partial<NewPromotion>): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(promotions).set(values).where(eq(promotions.id, id))
 	},
 
-	async setActive(id: string, isActive: boolean, tx: DbExecutor = db): Promise<void> {
+	async setActive(id: string, isActive: boolean): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(promotions).set({ isActive }).where(eq(promotions.id, id))
 	},
 
-	async delete(id: string, tx: DbExecutor = db): Promise<void> {
+	async delete(id: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx.delete(promotions).where(eq(promotions.id, id))
 	},
 }

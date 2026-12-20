@@ -407,3 +407,14 @@ export type PaymentMethod = typeof paymentMethods.$inferSelect
 export type Payment = typeof payments.$inferSelect
 export type Notification = typeof notifications.$inferSelect
 export type ErrorEvent = typeof errorEvents.$inferSelect
+
+/** Вставочные типы (drizzle-идиома NewXxx) — сигнатуры create/update в queries */
+export type NewCategory = typeof categories.$inferInsert
+export type NewProduct = typeof products.$inferInsert
+export type NewSetItem = typeof setItems.$inferInsert
+export type NewPromotion = typeof promotions.$inferInsert
+export type NewOrder = typeof orders.$inferInsert
+export type NewOrderItem = typeof orderItems.$inferInsert
+export type NewPayment = typeof payments.$inferInsert
+export type NewNotification = typeof notifications.$inferInsert
+export type NewErrorEvent = typeof errorEvents.$inferInsert

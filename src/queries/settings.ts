@@ -1,5 +1,5 @@
 import { inArray } from 'drizzle-orm'
-import { type DbExecutor, db } from '@/db'
+import { currentExecutor, db } from '@/db'
 import type { Setting } from '@/db/schema'
 import { settings } from '@/db/schema'
 
@@ -11,7 +11,8 @@ export const settingsRepository = {
 			.where(inArray(settings.key, [...keys]))
 	},
 
-	async upsert(entry: { key: string; value: string }, tx: DbExecutor = db): Promise<void> {
+	async upsert(entry: { key: string; value: string }): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.insert(settings)
 			.values({ ...entry, updatedAt: new Date() })

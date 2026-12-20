@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
-import { type DbExecutor, db } from '@/db'
+import { currentExecutor, db } from '@/db'
+import type { NewProduct, NewSetItem } from '@/db/schema'
 import { categories, products, setItems } from '@/db/schema'
 import type { ProductType } from '@/lib/constants'
 
@@ -158,43 +159,44 @@ export const productRepository = {
 			.orderBy(asc(products.name))
 	},
 
-	async create(values: typeof products.$inferInsert, tx: DbExecutor = db): Promise<{ id: string }> {
+	async create(values: NewProduct): Promise<{ id: string }> {
+		const tx = currentExecutor()
 		const [created] = await tx.insert(products).values(values).returning({ id: products.id })
 		return created
 	},
 
-	async update(
-		id: string,
-		values: Partial<typeof products.$inferInsert>,
-		tx: DbExecutor = db,
-	): Promise<void> {
+	async update(id: string, values: Partial<NewProduct>): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(products).set(values).where(eq(products.id, id))
 	},
 
-	async setActive(id: string, isActive: boolean, tx: DbExecutor = db): Promise<void> {
+	async setActive(id: string, isActive: boolean): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(products).set({ isActive, updatedAt: new Date() }).where(eq(products.id, id))
 	},
 
-	async delete(id: string, tx: DbExecutor = db): Promise<void> {
+	async delete(id: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx.delete(products).where(eq(products.id, id))
 	},
 
-	async setPosition(id: string, position: number, tx: DbExecutor = db): Promise<void> {
+	async setPosition(id: string, position: number): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(products).set({ position, updatedAt: new Date() }).where(eq(products.id, id))
 	},
 
-	async createSetItems(
-		values: (typeof setItems.$inferInsert)[],
-		tx: DbExecutor = db,
-	): Promise<void> {
+	async createSetItems(values: NewSetItem[]): Promise<void> {
+		const tx = currentExecutor()
 		await tx.insert(setItems).values(values)
 	},
 
-	async deleteSetItems(setId: string, tx: DbExecutor = db): Promise<void> {
+	async deleteSetItems(setId: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx.delete(setItems).where(eq(setItems.setId, setId))
 	},
 
-	async setImage(productId: string, imageKey: string | null, tx: DbExecutor = db): Promise<void> {
+	async setImage(productId: string, imageKey: string | null): Promise<void> {
+		const tx = currentExecutor()
 		await tx
 			.update(products)
 			.set({ imageUrl: imageKey, updatedAt: new Date() })

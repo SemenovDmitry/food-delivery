@@ -19,13 +19,13 @@ export async function saveDeliverySettings(
 	const parsed = parseOrError(deliverySettingsServerSchema, values, 'Проверьте поля формы')
 	if (parsed.data === null) return parsed
 
-	await withTransaction(async (tx) => {
+	await withTransaction(async () => {
 		const upserts = [
 			{ key: 'delivery_fee', value: String(parsed.data.deliveryFeeRubles) },
 			{ key: 'free_delivery_threshold', value: String(parsed.data.freeDeliveryThresholdRubles) },
 		]
 		for (const entry of upserts) {
-			await settingsRepository.upsert(entry, tx)
+			await settingsRepository.upsert(entry)
 		}
 	})
 

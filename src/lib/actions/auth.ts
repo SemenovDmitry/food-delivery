@@ -121,15 +121,15 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 
 	// слияние в транзакции (§5.10): qty суммируются с капом (cartRepository.bump —
 	// одна точка, этап 17), промо юзера иначе гостя
-	await withTransaction(async (tx) => {
+	await withTransaction(async () => {
 		for (const line of guestItems) {
-			await cartRepository.bump(userCart.id, line.product.id, line.qty, tx)
+			await cartRepository.bump(userCart.id, line.product.id, line.qty)
 		}
 
-		await cartRepository.setPromo(userCart.id, userCart.promoId ?? guestCart.promoId, tx)
+		await cartRepository.setPromo(userCart.id, userCart.promoId ?? guestCart.promoId)
 
 		// гостевая корзина целиком — позиции уйдут по onDelete: cascade
-		await cartRepository.delete(guestCart.id, tx)
+		await cartRepository.delete(guestCart.id)
 	})
 
 	cookieStore.delete(CART_COOKIE)

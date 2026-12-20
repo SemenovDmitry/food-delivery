@@ -23,10 +23,11 @@ import { describe, expect, it } from 'vitest'
  *    `withTransaction`, примитивы — методы репозиториев; типы (DbExecutor/
  *    DbTx) и `@/db/schema` разрешены всегда.
  *
- * `db.transaction` НЕ флагается — владелец операции легально открывает
- * транзакцию у себя, а тело зовёт методы репозиториев (прецедент
- * cartRepository.bump / paymentRepository.cancelTimedOut: метод принимает
- * tx: DbExecutor первым параметром).
+ * `db.transaction` НЕ флагается — он существует ТОЛЬКО в db/index.ts
+ * (withTransaction); владельцы операций в lib зовут withTransaction, а методы
+ * репозиториев берут исполнитель из контекста — currentExecutor() возвращает
+ * tx внутри scope, глобальный пул снаружи (ambient-транзакции, AsyncLocalStorage;
+ * 2026-12-20). Сырой `tx.<op>` остаётся валиден в queries/** (телах репозиториев).
  */
 
 const EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.mjs', '.js'])

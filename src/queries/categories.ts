@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, ne } from 'drizzle-orm'
-import { type DbExecutor, db } from '@/db'
+import { currentExecutor, db } from '@/db'
+import type { NewCategory } from '@/db/schema'
 import { categories, products } from '@/db/schema'
 
 export const categoryRepository = {
@@ -54,28 +55,25 @@ export const categoryRepository = {
 			.orderBy(asc(categories.position), asc(categories.id))
 	},
 
-	async create(
-		values: typeof categories.$inferInsert,
-		tx: DbExecutor = db,
-	): Promise<{ id: number }> {
+	async create(values: NewCategory): Promise<{ id: number }> {
+		const tx = currentExecutor()
 		const [created] = await tx.insert(categories).values(values).returning({ id: categories.id })
 		return created
 	},
 
-	async update(
-		id: number,
-		values: Partial<typeof categories.$inferInsert>,
-		tx: DbExecutor = db,
-	): Promise<void> {
+	async update(id: number, values: Partial<NewCategory>): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(categories).set(values).where(eq(categories.id, id))
 	},
 
 	/** Порядок после DnD: position = индекс массива, транзакция у reorderCategories */
-	async setPosition(id: number, position: number, tx: DbExecutor = db): Promise<void> {
+	async setPosition(id: number, position: number): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(categories).set({ position }).where(eq(categories.id, id))
 	},
 
-	async delete(id: number, tx: DbExecutor = db): Promise<void> {
+	async delete(id: number): Promise<void> {
+		const tx = currentExecutor()
 		await tx.delete(categories).where(eq(categories.id, id))
 	},
 }

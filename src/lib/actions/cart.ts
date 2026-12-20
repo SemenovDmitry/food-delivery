@@ -30,7 +30,7 @@ export async function addToCart(
 	}
 
 	const cart = await getOrCreateCart()
-	await withTransaction((tx) => cartRepository.bump(cart.id, productId, qty, tx))
+	await withTransaction(() => cartRepository.bump(cart.id, productId, qty))
 
 	invalidateShop()
 	return { data: { productId, qty }, error: null }

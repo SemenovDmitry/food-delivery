@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
-import { type DbExecutor, db } from '@/db'
+import { currentExecutor, db, withTransaction } from '@/db'
 import type { ChatDirection, ChatThread } from '@/db/schema'
 import { chatMessages, chatThreads, user } from '@/db/schema'
 import { isUuid } from '@/lib/id'
@@ -102,11 +102,8 @@ export const chatRepository = {
 	 * conditional UPDATE по userId IS NULL (паттерн cancelOrder). Потоки сообщений
 	 * не мержатся, осиротевший гостевой тред принят.
 	 */
-	async adoptGuest(
-		guestToken: string,
-		userId: string,
-		tx: DbExecutor = db,
-	): Promise<ChatThread | null> {
+	async adoptGuest(guestToken: string, userId: string): Promise<ChatThread | null> {
+		const tx = currentExecutor()
 		const [adopted] = await tx
 			.update(chatThreads)
 			.set({ userId, guestToken: null, updatedAt: new Date() })
@@ -116,10 +113,8 @@ export const chatRepository = {
 	},
 
 	/** Создание треда; гонку параллельных init гасит onConflictDoNothing → null */
-	async create(
-		values: { userId?: string; guestToken?: string },
-		tx: DbExecutor = db,
-	): Promise<ChatThread | null> {
+	async create(values: { userId?: string; guestToken?: string }): Promise<ChatThread | null> {
+		const tx = currentExecutor()
 		const [created] = await tx.insert(chatThreads).values(values).onConflictDoNothing().returning()
 		return created ?? null
 	},
@@ -136,7 +131,8 @@ export const chatRepository = {
 		senderId: string | null
 		text: string
 	}): Promise<ChatBroadcastMessage> {
-		return db.transaction(async (tx) => {
+		return withTransaction(async () => {
+			const tx = currentExecutor()
 			const [row] = await tx
 				.insert(chatMessages)
 				.values({

@@ -1,5 +1,5 @@
 import { and, asc, count, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm'
-import { type DbExecutor, db } from '@/db'
+import { currentExecutor, db } from '@/db'
 import { orders, user } from '@/db/schema'
 import { phoneSearchDigits } from '@/lib/phone'
 
@@ -56,15 +56,18 @@ export const userRepository = {
 		return row?.id ?? null
 	},
 
-	async setEmail(userId: string, email: string, tx: DbExecutor = db): Promise<void> {
+	async setEmail(userId: string, email: string): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(user).set({ email, updatedAt: new Date() }).where(eq(user.id, userId))
 	},
 
-	async setBanned(userId: string, bannedAt: Date | null, tx: DbExecutor = db): Promise<void> {
+	async setBanned(userId: string, bannedAt: Date | null): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(user).set({ bannedAt, updatedAt: new Date() }).where(eq(user.id, userId))
 	},
 
-	async setDeleted(userId: string, deletedAt: Date | null, tx: DbExecutor = db): Promise<void> {
+	async setDeleted(userId: string, deletedAt: Date | null): Promise<void> {
+		const tx = currentExecutor()
 		await tx.update(user).set({ deletedAt, updatedAt: new Date() }).where(eq(user.id, userId))
 	},
 

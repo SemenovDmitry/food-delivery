@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { env } from '@/lib/env'
@@ -14,8 +15,21 @@ export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 export type DbExecutor = typeof db | DbTx
 
 /**
- * Открыть транзакцию вне слоя данных (владельцы операций в lib/actions зовут её
- * вместо db.transaction): сырой хендл db не покидает слой данных — импорт-гвард
- * db-guard.test.ts. Тело транзакции зовёт методы репозиториев с явным tx.
+ * Ambient-транзакция (вариант ALS, 2026-12-20): withTransaction открывает
+ * drizzle-транзакцию и кладёт tx в AsyncLocalStorage — все асинхронные потомки
+ * колбэка наследуют контекст, репозитории извлекают исполнитель через
+ * currentExecutor() и передавать его не нужно. Снаружи scope getStore() пуст →
+ * глобальный пул. Правила: без detached-промисов внутри scope (tx может
+ * закоммититься раньше) и внешние вызовы провайдеров — вне scope (держат
+ * соединение). db.transaction живёт ТОЛЬКО здесь; сырой db импортируют
+ * только движок (src/db/**) и осознанные исключения — импорт-гвард
+ * db-guard.test.ts.
  */
-export const withTransaction = <T>(fn: (tx: DbTx) => Promise<T>): Promise<T> => db.transaction(fn)
+const txStorage = new AsyncLocalStorage<{ tx: DbTx }>()
+
+/** Исполнитель текущего контекста: tx внутри withTransaction, иначе глобальный пул */
+export const currentExecutor = (): DbExecutor => txStorage.getStore()?.tx ?? db
+
+export function withTransaction<T>(fn: () => Promise<T>): Promise<T> {
+	return db.transaction((tx) => txStorage.run({ tx }, fn))
+}

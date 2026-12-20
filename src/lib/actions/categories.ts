@@ -75,9 +75,9 @@ export async function reorderCategories(
 		return { data: null, error: 'Некорректный порядок категорий' }
 	}
 
-	await withTransaction(async (tx) => {
+	await withTransaction(async () => {
 		for (const [position, id] of ids.entries()) {
-			await categoryRepository.setPosition(id, position, tx)
+			await categoryRepository.setPosition(id, position)
 		}
 	})
 
