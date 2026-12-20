@@ -20,7 +20,7 @@ import { SwitchField } from '@/components/ui/switch-field'
 import { TextField } from '@/components/ui/text-field'
 import type { Promotion } from '@/db/schema'
 import { createPromotion, deletePromotion, updatePromotion } from '@/lib/actions/promotions'
-import { formatPrice } from '@/lib/format'
+import { formatPrice, kopecksToRubles, rublesToKopecks } from '@/lib/format'
 import {
 	type PromotionFormInput,
 	type PromotionFormValues,
@@ -62,9 +62,11 @@ export function PromotionForm({
 			discountPercent:
 				promotion && promotion.discountType === 'percent' ? promotion.discountValue : undefined,
 			discountRubles:
-				promotion && promotion.discountType === 'fixed' ? promotion.discountValue / 100 : undefined,
+				promotion && promotion.discountType === 'fixed'
+					? kopecksToRubles(promotion.discountValue)
+					: undefined,
 			categoryId: promotion?.categoryId ?? undefined,
-			minTotalRubles: promotion ? promotion.minTotal / 100 : 0,
+			minTotalRubles: promotion ? kopecksToRubles(promotion.minTotal) : 0,
 			startsAt: toLocalInput(promotion?.startsAt ?? null),
 			endsAt: toLocalInput(promotion?.endsAt ?? null),
 			isActive: promotion?.isActive ?? true,
@@ -79,7 +81,7 @@ export function PromotionForm({
 		...categories.map((category) => ({ value: String(category.id), label: category.name })),
 	]
 	const minTotalHint = `Условие сравнивается с полной суммой товаров (до скидки); 0 — без условия${
-		minTotal > 0 ? ` · сейчас: от ${formatPrice(Math.round(minTotal * 100))}` : ''
+		minTotal > 0 ? ` · сейчас: от ${formatPrice(rublesToKopecks(minTotal))}` : ''
 	}`
 
 	function onSubmit(values: PromotionFormValues) {

@@ -9,26 +9,25 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { TextField } from '@/components/ui/text-field'
 import { saveDeliverySettings } from '@/lib/actions/settings'
-import { formatPrice } from '@/lib/format'
+import { formatPrice, rublesToKopecks } from '@/lib/format'
 import {
 	type DeliverySettingsFormInput,
 	type DeliverySettingsFormValues,
 	deliverySettingsSchema,
 } from '@/lib/schemas/settings'
 
-/**
- * Форма «Настройки доставки» (этап 5, Q13): рубли на входе → копейки в
- * settings (transform схемы). Живое превью подсказки бесплатной доставки.
- */
+type DeliverySettingsFormProps = {
+	initialFeeRubles: number
+	initialThresholdRubles: number
+}
+
 export function DeliverySettingsForm({
 	initialFeeRubles,
 	initialThresholdRubles,
-}: {
-	initialFeeRubles: number
-	initialThresholdRubles: number
-}) {
+}: DeliverySettingsFormProps) {
 	const router = useRouter()
 	const [isPending, startTransition] = useTransition()
+
 	const { handleSubmit, watch, control } = useForm<
 		DeliverySettingsFormInput,
 		unknown,
@@ -102,14 +101,14 @@ export function DeliverySettingsForm({
 					<p className='text-sm text-muted-foreground'>
 						Превью: доставка{' '}
 						<span className='font-medium text-foreground tabular-nums'>
-							{formatPrice(Math.round((Number.isFinite(fee) ? fee : 0) * 100))}
+							{formatPrice(rublesToKopecks(Number.isFinite(fee) ? fee : 0))}
 						</span>
 						{Number.isFinite(threshold) && threshold > 0 && (
 							<>
 								{' '}
 								· бесплатно от{' '}
 								<span className='font-medium text-foreground tabular-nums'>
-									{formatPrice(Math.round(threshold * 100))}
+									{formatPrice(rublesToKopecks(threshold))}
 								</span>
 							</>
 						)}{' '}

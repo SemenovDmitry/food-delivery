@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { PRODUCT_TYPES } from '@/lib/constants'
+import { rublesToKopecks } from '@/lib/format'
 
 const setComponentSchema = z.object({
 	productId: z.string().min(1, 'Выберите товар'),
@@ -19,7 +20,7 @@ export const productFormSchema = z
 			.number()
 			.min(1, 'Минимум 1 ₽')
 			.max(1000000, 'Слишком большая цена')
-			.transform((value) => Math.round(value * 100)),
+			.transform(rublesToKopecks),
 		type: z.enum(PRODUCT_TYPES),
 		emoji: z.string().trim().min(1, 'Укажите emoji-фолбэк').max(8, 'Слишком длинно'),
 		categoryId: z.coerce.number().int().min(1, 'Выберите категорию'),

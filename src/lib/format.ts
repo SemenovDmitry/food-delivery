@@ -12,6 +12,16 @@ export function formatPrice(kopecks: number): string {
 	return `${formatted} ₽`
 }
 
+/** Копейки → рубли — граница «хранение (БД/settings) → форма» (GLOSSARY «Копейка») */
+export function kopecksToRubles(kopecks: number): number {
+	return kopecks / 100
+}
+
+/** Рубли → копейки — граница «форма → хранение»; дробные копейки округляет */
+export function rublesToKopecks(rubles: number): number {
+	return Math.round(rubles * 100)
+}
+
 /** «−20%» | «−150 ₽» — подпись выгоды акции */
 export function formatDiscount(promo: {
 	discountType: PromoDiscountType

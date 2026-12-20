@@ -7,6 +7,7 @@ import { SwitchField } from '@/components/ui/switch-field'
 import { TextAreaField } from '@/components/ui/text-area-field'
 import { TextField } from '@/components/ui/text-field'
 import type { ProductType } from '@/lib/constants'
+import { kopecksToRubles } from '@/lib/format'
 import type { ProductFormInput } from '@/lib/schemas/product'
 import type { CategoryOption } from '@/queries/categories'
 import { SetComponentsField } from './set-components-field'
@@ -29,7 +30,7 @@ export function prepareInitialValues(
 	return {
 		name: product?.name ?? '',
 		description: product?.description ?? '',
-		priceRubles: product ? product.price / 100 : ('' as unknown as number),
+		priceRubles: product ? kopecksToRubles(product.price) : ('' as unknown as number),
 		type: product?.type ?? 'single',
 		emoji: product?.emoji ?? '🍽️',
 		categoryId: product?.categoryId ?? ('' as unknown as number),

@@ -11,11 +11,6 @@ import {
 import { requireAdminOnly } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 
-/**
- * Сохранение настроек доставки (этап 5, Q13): upsert двух ключей settings.
- * Источник значений для формул — getDeliverySettings() (шов этапа 1),
- * callers не меняются. admin-only: влияет на ценообразование.
- */
 export async function saveDeliverySettings(
 	values: DeliverySettingsFormValues,
 ): Promise<ActionResult<{ saved: true }>> {

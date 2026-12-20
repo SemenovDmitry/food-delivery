@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { ORDER_STATUSES } from '@/db/schema'
-import { formatDiscount, formatPrice, plural, STATUS_LABELS } from './format'
+import {
+	formatDiscount,
+	formatPrice,
+	kopecksToRubles,
+	plural,
+	rublesToKopecks,
+	STATUS_LABELS,
+} from './format'
 
 // formatDate/formatDateTime НЕ тестируются: вывод зависит от таймзоны/локали
 // машины — приёмка этих функций была визуальной (этап 1), стабильного
@@ -19,6 +26,19 @@ describe('formatPrice — копейки → рубли (GLOSSARY «Копейк
 
 	it('разряды — неразрывный пробел (ru-RU)', () => {
 		expect(formatPrice(123400)).toBe('1\u00A0234 ₽')
+	})
+})
+
+describe('kopecksToRubles / rublesToKopecks — граница формы (GLOSSARY «Копейка»)', () => {
+	it('туда-обратно точен для целых копеек', () => {
+		expect(kopecksToRubles(19900)).toBe(199)
+		expect(kopecksToRubles(1234)).toBe(12.34)
+		expect(rublesToKopecks(199)).toBe(19900)
+		expect(rublesToKopecks(12.34)).toBe(1234)
+	})
+
+	it('дробные копейки округляет (0.1 + 0.2)', () => {
+		expect(rublesToKopecks(0.1 + 0.2)).toBe(30)
 	})
 })
 
