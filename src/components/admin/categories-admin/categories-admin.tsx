@@ -26,15 +26,7 @@ import { plural } from '@/lib/format'
 import { type CategoryFormValues, categoryFormSchema } from '@/lib/schemas/category'
 import type { AdminCategory } from '@/queries/categories'
 
-/**
- * Управление категориями (этап 5, Q17): DnD-сортировка (Q25, optimistic +
- * серверная нормализация позиций), create/edit через Dialog (RHF+zod),
- * удаление с гвардом «в категории N товаров». Пагинации нет (Q27) —
- * reorder требует весь список на экране.
- */
 export function CategoriesAdmin({ categories }: { categories: AdminCategory[] }) {
-	// список = проп с сервера (каждый action ревалидирует /admin/categories);
-	// снимок в useState не держим — после create/update он протухал бы до перезагрузки
 	const [isPending, startTransition] = useTransition()
 	const [optimistic, applyOrder] = useOptimistic(
 		categories,
