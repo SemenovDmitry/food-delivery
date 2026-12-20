@@ -7,12 +7,6 @@ import { paymentMethods } from '@/db/schema'
 import { requireAdminOnly } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 
-/**
- * Тумблер провайдера оплаты (этап 9, Q12/Q14, admin-only — как настройки
- * доставки: влияет на чекаут всего магазина). Выключение последнего активного
- * не блокируется (Q20 — мягкая деградация чекаута), предупреждение — на UI.
- * payment_methods читается везде некешируемо — кеш-теги не нужны.
- */
 export async function setPaymentMethodActive(
 	code: string,
 	isActive: boolean,
