@@ -14,12 +14,26 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Сбер + UnionPay активны («Доступен в чекауте») */
+/** Сбер + UnionPay активны («Доступен в чекауте») — строки как из getPaymentProviders */
 export const Providers: Story = {
 	args: {
 		providers: [
-			{ code: 'sber', label: 'Сбер', isActive: true },
-			{ code: 'unionpay', label: 'UnionPay', isActive: true },
+			{
+				id: 'aaaaaaaa-0000-0000-0000-000000000001',
+				code: 'sber',
+				label: 'Сбер',
+				isActive: true,
+				position: 0,
+				createdAt: new Date('2026-11-16T22:16:00Z'),
+			},
+			{
+				id: 'aaaaaaaa-0000-0000-0000-000000000002',
+				code: 'unionpay',
+				label: 'UnionPay',
+				isActive: true,
+				position: 1,
+				createdAt: new Date('2026-11-16T22:16:00Z'),
+			},
 		],
 	},
 }

@@ -4,8 +4,7 @@ import { useOptimistic, useTransition } from 'react'
 import { toast } from 'sonner'
 import { Switch } from '@/components/ui/switch'
 import { setPaymentMethodActive } from '@/lib/actions/payments'
-
-type ProviderRow = { code: string; label: string; isActive: boolean }
+import type { PaymentProvider } from '@/queries/payments'
 
 /**
  * Тумблеры провайдеров оплаты (этап 9, Q14): Switch по position-порядку,
@@ -13,10 +12,14 @@ type ProviderRow = { code: string; label: string; isActive: boolean }
  * Выключение ПОСЛЕДНЕГО активного — не блок, но предупреждение (Q20: чекаут
  * мягко остаётся без «Онлайн-оплаты»).
  */
-export function PaymentMethodsForm({ providers }: { providers: ProviderRow[] }) {
+export function PaymentMethodsForm({ providers }: { providers: PaymentProvider[] }) {
 	const [isPending, startTransition] = useTransition()
 	const [optimisticProviders, applyToggle] = useOptimistic(
-		providers,
+		providers.map((p) => ({
+			code: p.code,
+			label: p.label,
+			isActive: p.isActive,
+		})),
 		(current, toggled: { code: string; isActive: boolean }) =>
 			current.map((p) => (p.code === toggled.code ? { ...p, isActive: toggled.isActive } : p)),
 	)

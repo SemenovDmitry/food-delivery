@@ -41,3 +41,13 @@ export async function hasActivePaymentProvider(): Promise<boolean> {
 		.limit(1)
 	return found !== undefined
 }
+
+/**
+ * Все провайдеры в position-порядке — тумблеры админки (этап 9, Q14):
+ * включая выключенные, в отличие от getPayContext (только активные).
+ */
+export async function getPaymentProviders() {
+	return await db.select().from(paymentMethods).orderBy(asc(paymentMethods.position))
+}
+
+export type PaymentProvider = Awaited<ReturnType<typeof getPaymentProviders>>[number]
