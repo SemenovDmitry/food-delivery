@@ -1,7 +1,7 @@
 'use server'
 
 import { cookies } from 'next/headers'
-import { db } from '@/db'
+import { withTransaction } from '@/db'
 import { invalidateShop, parseOrError } from '@/lib/actions/kit'
 import { auth } from '@/lib/auth'
 import { CART_COOKIE } from '@/lib/cart'
@@ -71,7 +71,7 @@ export async function linkEmail(emailRaw: string): Promise<ActionResult<{ email:
 		return { data: null, error: 'Этот email уже используется' }
 	}
 
-	await userRepository.setEmail(db, session.user.id, email)
+	await userRepository.setEmail(session.user.id, email)
 
 	try {
 		await auth.api.sendVerificationOTP({ body: { email, type: 'email-verification' } })
@@ -111,7 +111,7 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 
 	if (!userCart) {
 		// у юзера корзины нет — усыновление гостевой
-		await cartRepository.adopt(db, guestCart.id, session.user.id)
+		await cartRepository.adopt(guestCart.id, session.user.id)
 		cookieStore.delete(CART_COOKIE)
 		invalidateShop()
 		return { data: null, error: null }
@@ -121,15 +121,15 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 
 	// слияние в транзакции (§5.10): qty суммируются с капом (cartRepository.bump —
 	// одна точка, этап 17), промо юзера иначе гостя
-	await db.transaction(async (tx) => {
+	await withTransaction(async (tx) => {
 		for (const line of guestItems) {
-			await cartRepository.bump(tx, userCart.id, line.product.id, line.qty)
+			await cartRepository.bump(userCart.id, line.product.id, line.qty, tx)
 		}
 
-		await cartRepository.setPromo(tx, userCart.id, userCart.promoId ?? guestCart.promoId)
+		await cartRepository.setPromo(userCart.id, userCart.promoId ?? guestCart.promoId, tx)
 
 		// гостевая корзина целиком — позиции уйдут по onDelete: cascade
-		await cartRepository.delete(tx, guestCart.id)
+		await cartRepository.delete(guestCart.id, tx)
 	})
 
 	cookieStore.delete(CART_COOKIE)

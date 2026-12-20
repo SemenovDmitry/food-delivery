@@ -1,4 +1,4 @@
-import { db } from '@/db'
+import { withTransaction } from '@/db'
 import { env } from '@/lib/env'
 import { shortOrderId } from '@/lib/id'
 import { logger } from '@/lib/logger'
@@ -44,7 +44,7 @@ async function sweepExpiredOnlineOrders(): Promise<number> {
 			// операция Тайм-аута — каноническая запись; 'already-resolved' = гонка
 			// (заказ оплачен/отменён между выборкой и tx): платёж закрыл тот, кто
 			// разрешил заказ — тихий пропуск
-			const outcome = await db.transaction((tx) => timeoutExpiredOrder(tx, candidate.id))
+			const outcome = await withTransaction((tx) => timeoutExpiredOrder(tx, candidate.id))
 			if (outcome === 'already-resolved') continue
 			swept += 1
 			log.info(

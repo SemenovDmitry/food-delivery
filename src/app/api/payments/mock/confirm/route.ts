@@ -1,6 +1,3 @@
-import { and, eq, inArray, ne } from 'drizzle-orm'
-import { db } from '@/db'
-import { orders, paymentMethods, payments } from '@/db/schema'
 import { env } from '@/lib/env'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
@@ -8,6 +5,7 @@ import { signHmac, WEBHOOK_SIGNATURE_HEADER } from '@/lib/payments'
 import { startOnlinePayment } from '@/lib/payments/online'
 import { getRequestId } from '@/lib/request-id'
 import { paymentConfirmSchema } from '@/lib/schemas/payment'
+import { paymentMethodRepository, paymentRepository } from '@/queries/payments'
 
 const log = logger.child({ component: 'payments' })
 
@@ -41,24 +39,12 @@ export async function POST(request: Request): Promise<Response> {
 	if (!isUuid(orderId))
 		return Response.json({ error: 'Заказ не найден' } satisfies ConfirmError, { status: 404 })
 
-	const [order] = await db
-		.select({ id: orders.id, paymentMethod: orders.paymentMethod })
-		.from(orders)
-		.where(eq(orders.id, orderId))
+	const order = await paymentRepository.findOrderForEvent(orderId)
 	if (order?.paymentMethod !== 'online') {
 		return Response.json({ error: 'Заказ не найден' } satisfies ConfirmError, { status: 404 })
 	}
 
-	const [payment] = await db
-		.select()
-		.from(payments)
-		.where(
-			and(
-				eq(payments.orderId, orderId),
-				ne(payments.status, 'paid'),
-				ne(payments.status, 'cancelled'),
-			),
-		)
+	const payment = await paymentRepository.findLiveByOrderId(orderId)
 	if (!payment) {
 		// paid/cancelled не найдены живыми = заказ уже оплачен или закрыт —
 		// редирект на трекинг, там честный статус/баннер
@@ -69,12 +55,9 @@ export async function POST(request: Request): Promise<Response> {
 	}
 
 	if (action === 'pay') {
-		const [provider] = providerCode
-			? await db
-					.select({ code: paymentMethods.code })
-					.from(paymentMethods)
-					.where(and(eq(paymentMethods.code, providerCode), eq(paymentMethods.isActive, true)))
-			: []
+		const provider = providerCode
+			? await paymentMethodRepository.findActiveByCode(providerCode)
+			: null
 		if (!provider) {
 			return Response.json(
 				{ error: 'Онлайн-оплата недоступна — выберите другой способ' } satisfies ConfirmError,
@@ -104,18 +87,10 @@ export async function POST(request: Request): Promise<Response> {
 			})
 		}
 	} else {
-		// «Отмена» на банке: provider/externalId не трогаем, только фаза
-		const updated = await db
-			.update(payments)
-			.set({ status: 'processing', updatedAt: new Date() })
-			.where(
-				and(
-					eq(payments.id, payment.id),
-					inArray(payments.status, ['created', 'failed', 'processing']),
-				),
-			)
-			.returning({ id: payments.id })
-		if (updated.length === 0) {
+		// «Отмена» на банке: provider/externalId не трогаем, только фаза (RG-предикат
+		// гонки — тот же, что у initiate)
+		const updated = await paymentRepository.markProcessing(payment.id, {})
+		if (updated === 0) {
 			return Response.json(
 				{ outcome: 'conflict', redirectUrl: `/orders/${orderId}` } satisfies ConfirmError,
 				{

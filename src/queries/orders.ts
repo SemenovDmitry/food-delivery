@@ -24,7 +24,6 @@ export type AdminOrder = {
 	total: number
 }
 
-/** Общий загрузчик «заказы + позиции одним inArray» (без N+1) */
 async function fetchUserOrders(userId: string, extraWhere?: SQL): Promise<UserOrder[]> {
 	const userOrders = await db
 		.select()
@@ -50,12 +49,6 @@ async function fetchUserOrders(userId: string, extraWhere?: SQL): Promise<UserOr
 	}))
 }
 
-/**
- * Заказы: жизненный цикл, события статусов, витринные и админские чтения.
- * Записи принимают tx: DbExecutor первым параметром — транзакцию держит
- * caller (ядро order-transition, actions, Свип); RG-предикаты — дословно
- * внутри методов. Словарь нейминга — GLOSSARY «Именование запросов».
- */
 export const orderRepository = {
 	async findById(orderId: string): Promise<OrderDetails | null> {
 		const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
@@ -80,12 +73,10 @@ export const orderRepository = {
 			.orderBy(asc(orderStatusEvents.createdAt))
 	},
 
-	/** Активные заказы владельца — карточка на главной. Их мало по определению. */
 	listActive(userId: string): Promise<UserOrder[]> {
 		return fetchUserOrders(userId, inArray(orders.status, [...ACTIVE_STATUSES]))
 	},
 
-	/** Терминальные заказы владельца — «История» на /orders. */
 	listTerminal(userId: string): Promise<UserOrder[]> {
 		return fetchUserOrders(userId, inArray(orders.status, [...TERMINAL_STATUSES]))
 	},
@@ -147,7 +138,6 @@ export const orderRepository = {
 		}
 	},
 
-	/** Срез заказа для гвардов forward-перехода (transitionOrderStatus); phone — для SMS */
 	async findForTransition(orderId: string) {
 		const [order] = await db
 			.select({
@@ -162,7 +152,6 @@ export const orderRepository = {
 		return order ?? null
 	},
 
-	/** Срез заказа для матрицы отмены (cancelOrderCore) */
 	async findForCancel(orderId: string) {
 		const [order] = await db
 			.select({
@@ -175,8 +164,7 @@ export const orderRepository = {
 		return order ?? null
 	},
 
-	/** Свежий статус заказа внутри tx (диагностика частичного применения paid) */
-	async findStatus(tx: DbExecutor, orderId: string): Promise<string | null> {
+	async findStatus(orderId: string, tx: DbExecutor = db): Promise<string | null> {
 		const [row] = await tx
 			.select({ status: orders.status })
 			.from(orders)
@@ -184,31 +172,32 @@ export const orderRepository = {
 		return row?.status ?? null
 	},
 
-	async create(tx: DbExecutor, values: typeof orders.$inferInsert): Promise<{ id: string }> {
+	async create(values: typeof orders.$inferInsert, tx: DbExecutor = db): Promise<{ id: string }> {
 		const [order] = await tx.insert(orders).values(values).returning({ id: orders.id })
 		return order
 	},
 
-	async createItems(tx: DbExecutor, values: (typeof orderItems.$inferInsert)[]): Promise<void> {
+	async createItems(
+		values: (typeof orderItems.$inferInsert)[],
+		tx: DbExecutor = db,
+	): Promise<void> {
 		await tx.insert(orderItems).values(values)
 	},
 
-	/** История смен статусов (этап 4): писатели — createOrder/отмена/ядро/автоджоба */
-	async createStatusEvent(tx: DbExecutor, orderId: string, status: OrderStatus): Promise<void> {
+	async createStatusEvent(
+		orderId: string,
+		status: OrderStatus,
+		tx: DbExecutor = db,
+	): Promise<void> {
 		await tx.insert(orderStatusEvents).values({ orderId, status })
 	},
 
-	/**
-	 * Forward-переход строки заказа: гонка «статус ушёл вперёд» между select
-	 * гвардов и UPDATE → false. collectOnReceipt (Q21) переворачивает paymentStatus
-	 * в том же UPDATE — деньги собраны в момент передачи.
-	 */
 	async transition(
-		tx: DbExecutor,
 		orderId: string,
 		from: string,
 		next: OrderStatus,
 		collectOnReceipt: boolean,
+		tx: DbExecutor = db,
 	): Promise<boolean> {
 		const rows = await tx
 			.update(orders)
@@ -222,18 +211,12 @@ export const orderRepository = {
 		return rows.length > 0
 	},
 
-	/**
-	 * Условная отмена строки заказа: WHERE по всему множеству отменяемых статусов —
-	 * гонка «кухня шагнула» вендорскую отмену не запрещает (легальность решает
-	 * матрица cancelPath). paidOnly — refund-ветка (tx1): платёж должен остаться
-	 * оплаченным.
-	 */
 	async cancel(
-		tx: DbExecutor,
 		orderId: string,
 		cancellableStatuses: readonly OrderStatus[],
 		nextStatus: OrderStatus,
 		opts?: { paidOnly?: boolean },
+		tx: DbExecutor = db,
 	): Promise<boolean> {
 		const rows = await tx
 			.update(orders)
@@ -249,7 +232,6 @@ export const orderRepository = {
 		return rows.length > 0
 	},
 
-	/** Кандидаты Свипа: неоплаченные онлайн-заказы за пределами Окна оплаты */
 	async listExpired(cutoff: Date): Promise<{ id: string }[]> {
 		return await db
 			.select({ id: orders.id })
@@ -264,11 +246,6 @@ export const orderRepository = {
 			)
 	},
 
-	/**
-	 * Кандидаты продвижения автоджобы: активные и «застрявшие» дольше интервала.
-	 * Неоплаченные online исключены здесь: их продвижение гвардится ядром, а судьбу
-	 * решает Свип по окну — дёргать ядро ради отказа каждый тик незачем.
-	 */
 	async listToAdvance(cutoff: Date) {
 		return await db
 			.select({
@@ -283,7 +260,6 @@ export const orderRepository = {
 				and(
 					inArray(orders.status, [...ACTIVE_STATUSES]),
 					lte(orders.updatedAt, cutoff),
-					// De Morgan: НЕ (online И pending) — тип not(and()) в drizzle | undefined
 					or(ne(orders.paymentMethod, 'online'), ne(orders.paymentStatus, 'pending')),
 				),
 			)

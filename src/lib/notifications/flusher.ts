@@ -1,4 +1,3 @@
-import { db } from '@/db'
 import { logger } from '@/lib/logger'
 import { getChannelProvider, type NotificationPayload } from '@/lib/notifications/providers'
 import { notificationRepository } from '@/queries/notifications'
@@ -29,7 +28,7 @@ export async function flushOnce(): Promise<{ sent: number; failed: number }> {
 			const provider = getChannelProvider(row.channel)
 			// jsonb приходит unknown — шов валидации полей внутри провайдера (readString)
 			await provider.send(row.payload as NotificationPayload)
-			await notificationRepository.markSent(db, row.id)
+			await notificationRepository.markSent(row.id)
 			sent += 1
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error)
@@ -37,7 +36,7 @@ export async function flushOnce(): Promise<{ sent: number; failed: number }> {
 				{ err: error, notificationId: row.id, channel: row.channel, event: row.event },
 				`аутбокс: ${row.channel}/${row.event} → failed: ${message}`,
 			)
-			await notificationRepository.markFailed(db, row.id, message)
+			await notificationRepository.markFailed(row.id, message)
 			failed += 1
 		}
 	}

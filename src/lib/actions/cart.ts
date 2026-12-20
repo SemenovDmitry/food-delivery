@@ -1,6 +1,6 @@
 'use server'
 
-import { db } from '@/db'
+import { withTransaction } from '@/db'
 import { invalidateShop, parseOrError } from '@/lib/actions/kit'
 import { getOrCreateCart } from '@/lib/cart'
 import { MAX_QTY } from '@/lib/constants'
@@ -30,7 +30,7 @@ export async function addToCart(
 	}
 
 	const cart = await getOrCreateCart()
-	await db.transaction((tx) => cartRepository.bump(tx, cart.id, productId, qty))
+	await withTransaction((tx) => cartRepository.bump(cart.id, productId, qty, tx))
 
 	invalidateShop()
 	return { data: { productId, qty }, error: null }
@@ -51,9 +51,9 @@ export async function setQty(
 	if (!existing) return { data: null, error: 'Товара нет в корзине' }
 
 	if (qty === 0) {
-		await cartRepository.deleteItem(db, existing.id)
+		await cartRepository.deleteItem(existing.id)
 	} else {
-		await cartRepository.setItemQty(db, existing.id, qty)
+		await cartRepository.setItemQty(existing.id, qty)
 	}
 
 	invalidateShop()
@@ -70,7 +70,7 @@ export async function removeFromCart(
 	const existing = await cartRepository.findItem(cart.id, productId)
 	if (!existing) return { data: null, error: 'Товара нет в корзине' }
 
-	await cartRepository.deleteItem(db, existing.id)
+	await cartRepository.deleteItem(existing.id)
 	invalidateShop()
 	return { data: { productId }, error: null }
 }
@@ -104,7 +104,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 		return { data: null, error: discount.reason }
 	}
 
-	await cartRepository.setPromo(db, cart.id, promo.id)
+	await cartRepository.setPromo(cart.id, promo.id)
 
 	invalidateShop()
 	return { data: { name: promo.name }, error: null }
@@ -113,7 +113,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 /** removePromoCode: ✕ у активной акции на /cart (гриллинг этапа 1, Q7) */
 export async function removePromoCode(): Promise<ActionResult<{ removed: true }>> {
 	const cart = await getOrCreateCart()
-	await cartRepository.setPromo(db, cart.id, null)
+	await cartRepository.setPromo(cart.id, null)
 	invalidateShop()
 	return { data: { removed: true }, error: null }
 }

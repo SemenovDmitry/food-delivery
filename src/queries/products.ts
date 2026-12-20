@@ -23,7 +23,6 @@ export type AdminSetComponent = {
 }
 
 export const productRepository = {
-	/** Товар доступен для добавления в корзину: только isActive (скрытый не добавляется, Q16) */
 	async findActiveId(productId: string): Promise<string | null> {
 		const [found] = await db
 			.select({ id: products.id })
@@ -32,7 +31,6 @@ export const productRepository = {
 		return found?.id ?? null
 	},
 
-	/** Существующие id из присланного списка (валидация состава сета) */
 	async findExistingIds(ids: readonly string[]): Promise<string[]> {
 		const found = await db
 			.select({ id: products.id })
@@ -41,7 +39,6 @@ export const productRepository = {
 		return found.map((row) => row.id)
 	},
 
-	/** Позиция последнего товара категории — новый встаёт в конец (Q26) */
 	async lastPositionInCategory(categoryId: number): Promise<number | null> {
 		const [last] = await db
 			.select({ position: products.position })
@@ -52,7 +49,6 @@ export const productRepository = {
 		return last?.position ?? null
 	},
 
-	/** Существование товара + текущий ключ фото (upload/remove — старый объект бакета) */
 	async findImage(productId: string): Promise<{ id: string; imageUrl: string | null } | null> {
 		const [product] = await db
 			.select({ id: products.id, imageUrl: products.imageUrl })
@@ -61,7 +57,6 @@ export const productRepository = {
 		return product ?? null
 	},
 
-	/** Сколько сетов содержат товар — гвард удаления (FK restrict → осмысленная ошибка) */
 	async countSetItems(productId: string): Promise<number> {
 		const [{ value }] = await db
 			.select({ value: count() })
@@ -70,7 +65,6 @@ export const productRepository = {
 		return value
 	},
 
-	/** Сколько товаров в категории — гвард удаления категории (FK restrict) */
 	async countInCategory(categoryId: number): Promise<number> {
 		const [{ value }] = await db
 			.select({ value: count() })
@@ -79,7 +73,6 @@ export const productRepository = {
 		return value
 	},
 
-	/** Список товаров для /admin/products (этап 5): порядок витрины, join категории */
 	async listAdmin({
 		categoryId,
 		page,
@@ -165,49 +158,43 @@ export const productRepository = {
 			.orderBy(asc(products.name))
 	},
 
-	// ─── Записи (CRUD этапа 5) ────────────────────────────────────────────────
-
-	async create(tx: DbExecutor, values: typeof products.$inferInsert): Promise<{ id: string }> {
+	async create(values: typeof products.$inferInsert, tx: DbExecutor = db): Promise<{ id: string }> {
 		const [created] = await tx.insert(products).values(values).returning({ id: products.id })
 		return created
 	},
 
 	async update(
-		tx: DbExecutor,
 		id: string,
 		values: Partial<typeof products.$inferInsert>,
+		tx: DbExecutor = db,
 	): Promise<void> {
 		await tx.update(products).set(values).where(eq(products.id, id))
 	},
 
-	/** Деактивация (Q16): скрывает из каталога, корзину не трогает */
-	async setActive(tx: DbExecutor, id: string, isActive: boolean): Promise<void> {
+	async setActive(id: string, isActive: boolean, tx: DbExecutor = db): Promise<void> {
 		await tx.update(products).set({ isActive, updatedAt: new Date() }).where(eq(products.id, id))
 	},
 
-	async delete(tx: DbExecutor, id: string): Promise<void> {
+	async delete(id: string, tx: DbExecutor = db): Promise<void> {
 		await tx.delete(products).where(eq(products.id, id))
 	},
 
-	/** Порядок после DnD внутри категории: position = индекс массива */
-	async setPosition(tx: DbExecutor, id: string, position: number): Promise<void> {
+	async setPosition(id: string, position: number, tx: DbExecutor = db): Promise<void> {
 		await tx.update(products).set({ position, updatedAt: new Date() }).where(eq(products.id, id))
 	},
 
-	async createSetItems(tx: DbExecutor, values: (typeof setItems.$inferInsert)[]): Promise<void> {
+	async createSetItems(
+		values: (typeof setItems.$inferInsert)[],
+		tx: DbExecutor = db,
+	): Promise<void> {
 		await tx.insert(setItems).values(values)
 	},
 
-	/** Уход из сета / пересоздание состава (паттерн сидера): состав пустеет */
-	async deleteSetItems(tx: DbExecutor, setId: string): Promise<void> {
+	async deleteSetItems(setId: string, tx: DbExecutor = db): Promise<void> {
 		await tx.delete(setItems).where(eq(setItems.setId, setId))
 	},
 
-	/**
-	 * Ключ фото товара: контент-хэш → immutable-кеш безопасен (Q7/Q8); null —
-	 * «убрать фото», витрина вернётся к emoji-фолбэку.
-	 */
-	async setImage(tx: DbExecutor, productId: string, imageKey: string | null): Promise<void> {
+	async setImage(productId: string, imageKey: string | null, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(products)
 			.set({ imageUrl: imageKey, updatedAt: new Date() })

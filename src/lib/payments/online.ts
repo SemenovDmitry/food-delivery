@@ -1,4 +1,3 @@
-import { db } from '@/db'
 import { paymentRepository } from '@/queries/payments'
 import { getPaymentProvider } from './index'
 import type { InitiateResult } from './types'
@@ -42,7 +41,7 @@ export async function startOnlinePayment(input: {
 		return { kind: 'provider-failed' }
 	}
 
-	const updated = await paymentRepository.markProcessing(db, paymentId, {
+	const updated = await paymentRepository.markProcessing(paymentId, {
 		provider: input.providerCode,
 		externalId: initiated.externalId,
 	})

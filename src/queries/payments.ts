@@ -5,10 +5,6 @@ import { orders, paymentMethods, payments } from '@/db/schema'
 import { ACTIVE_STATUSES } from '@/lib/order-timeline'
 import { paymentWindowCutoff } from '@/lib/payments/window'
 
-/**
- * Терминальные отмены заказа — платёж разрешить нельзя (Q5: paid на отменённом
- * не появится). Живёт рядом с RG-предикатами, которые его употребляют.
- */
 export const CANCELLED_ORDER_STATUSES = [
 	'cancelled_by_customer',
 	'cancelled_by_vendor',
@@ -22,8 +18,6 @@ export type PayContext = {
 }
 
 export const paymentRepository = {
-	// ─── Чтения ──────────────────────────────────────────────────────────────
-
 	async findContext(orderId: string): Promise<PayContext | null> {
 		const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
 		if (!order) return null
@@ -38,13 +32,11 @@ export const paymentRepository = {
 		return { order, payment: payment ?? null, providers }
 	},
 
-	/** Строка payment для события webhook'а (идемпотентное применение) */
 	async findById(paymentId: string): Promise<Payment | null> {
 		const [payment] = await db.select().from(payments).where(eq(payments.id, paymentId))
 		return payment ?? null
 	},
 
-	/** Срез заказа для гвардов события: терминальная отмена и просрочка Окна оплаты */
 	async findOrderForEvent(orderId: string) {
 		const [order] = await db
 			.select({
@@ -59,7 +51,6 @@ export const paymentRepository = {
 		return order ?? null
 	},
 
-	/** Строка payment по заказу (старт оплаты; одна на заказ — Q2) */
 	async findIdByOrderId(orderId: string): Promise<string | null> {
 		const [payment] = await db
 			.select({ id: payments.id })
@@ -68,7 +59,6 @@ export const paymentRepository = {
 		return payment?.id ?? null
 	},
 
-	/** Платёж к возврату: caller гвардит !externalId (строка без initiate не возвращается) */
 	async findForRefund(
 		orderId: string,
 	): Promise<{ id: string; externalId: string | null; amount: number } | null> {
@@ -79,23 +69,26 @@ export const paymentRepository = {
 		return payment ?? null
 	},
 
-	// ─── Записи (RG-conditional UPDATE: гонка webhook'а/отмены гасится WHERE) ──
+	async findLiveByOrderId(orderId: string): Promise<{ id: string; amount: number } | null> {
+		const [payment] = await db
+			.select({ id: payments.id, amount: payments.amount })
+			.from(payments)
+			.where(and(eq(payments.orderId, orderId), notInArray(payments.status, ['paid', 'cancelled'])))
+		return payment ?? null
+	},
 
-	/** Строка payment рождается вместе с онлайн-заказом (Q2 — одна на заказ) */
-	async create(tx: DbExecutor, values: typeof payments.$inferInsert): Promise<void> {
+	async create(values: typeof payments.$inferInsert, tx: DbExecutor = db): Promise<void> {
 		await tx.insert(payments).values(values)
 	},
 
-	/** initiate принят: строка → processing с externalId провайдера (повтор = та же строка, Q7) */
 	async markProcessing(
-		tx: DbExecutor,
 		paymentId: string,
-		values: { provider?: string; externalId: string },
+		values: { provider?: string; externalId?: string },
+		tx: DbExecutor = db,
 	): Promise<number> {
 		const rows = await tx
 			.update(payments)
 			.set({
-				// undefined (createOrder) → колонка не входит в UPDATE
 				provider: values.provider,
 				status: 'processing',
 				externalId: values.externalId,
@@ -111,32 +104,28 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	/** Незрелый платёж отменённого заказа закрывается (Q5: paid на отменённом не появится) */
-	async closeOfCancelled(tx: DbExecutor, paymentId: string): Promise<void> {
+	async closeOfCancelled(paymentId: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(payments)
 			.set({ status: 'cancelled', updatedAt: new Date() })
 			.where(and(eq(payments.id, paymentId), inArray(payments.status, ['created', 'processing'])))
 	},
 
-	/** Платёж мёртвого заказа закрывается безусловно (aftermath already-resolved тайм-аута) */
-	async cancel(tx: DbExecutor, paymentId: string): Promise<void> {
+	async cancel(paymentId: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(payments)
 			.set({ status: 'cancelled', updatedAt: new Date() })
 			.where(eq(payments.id, paymentId))
 	},
 
-	/** Платёж просроченного заказа закрывается (операция Тайм-аута) */
-	async cancelForOrder(tx: DbExecutor, orderId: string): Promise<void> {
+	async cancelForOrder(orderId: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(payments)
 			.set({ status: 'cancelled', updatedAt: new Date() })
 			.where(eq(payments.orderId, orderId))
 	},
 
-	/** Платёж оплачен: 0 строк = идемпотентный replay (уже оплачен) */
-	async markPaid(tx: DbExecutor, paymentId: string): Promise<number> {
+	async markPaid(paymentId: string, tx: DbExecutor = db): Promise<number> {
 		const rows = await tx
 			.update(payments)
 			.set({ status: 'paid', updatedAt: new Date() })
@@ -145,8 +134,7 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	/** Order-level paid: терминальные отмены исключены (деньги не спорят с жизнью заказа) */
-	async markOrderPaid(tx: DbExecutor, orderId: string): Promise<number> {
+	async markOrderPaid(orderId: string, tx: DbExecutor = db): Promise<number> {
 		const rows = await tx
 			.update(orders)
 			.set({ paymentStatus: 'paid', updatedAt: new Date() })
@@ -161,8 +149,7 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	/** Банк ответил «failed» (Q19: «Отмена» на банке) — заказ не трогается, окно живёт */
-	async markFailed(tx: DbExecutor, paymentId: string): Promise<number> {
+	async markFailed(paymentId: string, tx: DbExecutor = db): Promise<number> {
 		const rows = await tx
 			.update(payments)
 			.set({ status: 'failed', updatedAt: new Date() })
@@ -171,8 +158,7 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	/** Провайдер подтвердил возврат: paid|refunding → refunded идемпотентно (этап 14) */
-	async applyRefund(tx: DbExecutor, paymentId: string): Promise<number> {
+	async applyRefund(paymentId: string, tx: DbExecutor = db): Promise<number> {
 		const rows = await tx
 			.update(payments)
 			.set({ status: 'refunded', updatedAt: new Date() })
@@ -181,36 +167,28 @@ export const paymentRepository = {
 		return rows.length
 	},
 
-	/** Возврат выполнен после provider.refund(): refunding → refunded (этап 14) */
-	async markRefundCompleted(tx: DbExecutor, paymentId: string): Promise<void> {
+	async markRefundCompleted(paymentId: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(payments)
 			.set({ status: 'refunded', updatedAt: new Date() })
 			.where(and(eq(payments.id, paymentId), eq(payments.status, 'refunding')))
 	},
 
-	/** Open refund state в tx1 refund-потока: paid → refunding */
-	async markRefunding(tx: DbExecutor, paymentId: string): Promise<void> {
+	async markRefunding(paymentId: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(payments)
 			.set({ status: 'refunding', updatedAt: new Date() })
 			.where(and(eq(payments.id, paymentId), eq(payments.status, 'paid')))
 	},
 
-	/** Order-level refunded: чип «Возвращено» через существующий поллинг-DTO (спека #8) */
-	async markOrderRefunded(tx: DbExecutor, orderId: string): Promise<void> {
+	async markOrderRefunded(orderId: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(orders)
 			.set({ paymentStatus: 'refunded', updatedAt: new Date() })
 			.where(and(eq(orders.id, orderId), eq(orders.paymentStatus, 'paid')))
 	},
 
-	/**
-	 * Отмена строки просроченного заказа: предикат Окна оплаты встроен в WHERE
-	 * (pending + активный + просрочен) — операция не отменит не-просроченный,
-	 * даже если caller ошибся.
-	 */
-	async cancelTimedOut(tx: DbExecutor, orderId: string): Promise<boolean> {
+	async cancelTimedOut(orderId: string, tx: DbExecutor = db): Promise<boolean> {
 		const rows = await tx
 			.update(orders)
 			.set({ status: 'cancelled_by_timeout', updatedAt: new Date() })
@@ -228,9 +206,16 @@ export const paymentRepository = {
 }
 
 export const paymentMethodRepository = {
-	/** Способ оплаты по коду (страница админки тумблерит по code) */
 	async findByCode(code: string): Promise<PaymentMethod | null> {
 		const [found] = await db.select().from(paymentMethods).where(eq(paymentMethods.code, code))
+		return found ?? null
+	},
+
+	async findActiveByCode(code: string): Promise<{ code: string } | null> {
+		const [found] = await db
+			.select({ code: paymentMethods.code })
+			.from(paymentMethods)
+			.where(and(eq(paymentMethods.code, code), eq(paymentMethods.isActive, true)))
 		return found ?? null
 	},
 
@@ -247,11 +232,7 @@ export const paymentMethodRepository = {
 		return await db.select().from(paymentMethods).orderBy(asc(paymentMethods.position))
 	},
 
-	/**
-	 * Тумблер способа оплаты: WHERE isActive <> target — повторный клик по уже
-	 * выставленному тумблеру ничего не пишет (0 строк = идемпотентный успех).
-	 */
-	async setActive(tx: DbExecutor, code: string, isActive: boolean): Promise<number> {
+	async setActive(code: string, isActive: boolean, tx: DbExecutor = db): Promise<number> {
 		const rows = await tx
 			.update(paymentMethods)
 			.set({ isActive })

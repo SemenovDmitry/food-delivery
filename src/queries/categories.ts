@@ -3,7 +3,6 @@ import { type DbExecutor, db } from '@/db'
 import { categories, products } from '@/db/schema'
 
 export const categoryRepository = {
-	/** Уникальность slug при создании/редактировании (excludeId — не считать себя) */
 	async slugTaken(slug: string, excludeId?: number): Promise<boolean> {
 		const rows = await db
 			.select({ id: categories.id })
@@ -16,7 +15,6 @@ export const categoryRepository = {
 		return rows.length > 0
 	},
 
-	/** Существование категории (валидация формы товара) */
 	async exists(categoryId: number): Promise<boolean> {
 		const [found] = await db
 			.select({ id: categories.id })
@@ -25,7 +23,6 @@ export const categoryRepository = {
 		return found !== undefined
 	},
 
-	/** Позиция последней категории — новая встаёт в конец (Q26) */
 	async lastPosition(): Promise<number | null> {
 		const [last] = await db
 			.select({ position: categories.position })
@@ -57,25 +54,28 @@ export const categoryRepository = {
 			.orderBy(asc(categories.position), asc(categories.id))
 	},
 
-	async create(tx: DbExecutor, values: typeof categories.$inferInsert): Promise<{ id: number }> {
+	async create(
+		values: typeof categories.$inferInsert,
+		tx: DbExecutor = db,
+	): Promise<{ id: number }> {
 		const [created] = await tx.insert(categories).values(values).returning({ id: categories.id })
 		return created
 	},
 
 	async update(
-		tx: DbExecutor,
 		id: number,
 		values: Partial<typeof categories.$inferInsert>,
+		tx: DbExecutor = db,
 	): Promise<void> {
 		await tx.update(categories).set(values).where(eq(categories.id, id))
 	},
 
 	/** Порядок после DnD: position = индекс массива, транзакция у reorderCategories */
-	async setPosition(tx: DbExecutor, id: number, position: number): Promise<void> {
+	async setPosition(id: number, position: number, tx: DbExecutor = db): Promise<void> {
 		await tx.update(categories).set({ position }).where(eq(categories.id, id))
 	},
 
-	async delete(tx: DbExecutor, id: number): Promise<void> {
+	async delete(id: number, tx: DbExecutor = db): Promise<void> {
 		await tx.delete(categories).where(eq(categories.id, id))
 	},
 }

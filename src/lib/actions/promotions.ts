@@ -1,6 +1,5 @@
 'use server'
 
-import { db } from '@/db'
 import { invalidatePromos, parseOrError, uuidOrError } from '@/lib/actions/kit'
 import { type PromotionFormValues, promotionServerSchema } from '@/lib/schemas/promotion'
 import { requireAdmin } from '@/lib/session'
@@ -27,7 +26,7 @@ export async function createPromotion(
 	if (await promotionRepository.codeTaken(data.code))
 		return { data: null, error: 'Промокод уже занят' }
 
-	const created = await promotionRepository.create(db, data)
+	const created = await promotionRepository.create(data)
 
 	invalidatePromos()
 	return { data: { id: created.id }, error: null }
@@ -46,7 +45,7 @@ export async function updatePromotion(
 	if (await promotionRepository.codeTaken(data.code, id))
 		return { data: null, error: 'Промокод уже занят' }
 
-	await promotionRepository.update(db, id, data)
+	await promotionRepository.update(id, data)
 
 	invalidatePromos()
 	return { data: { id }, error: null }
@@ -60,7 +59,7 @@ export async function setPromotionActive(
 
 	const idError = uuidOrError(id, 'Акция не найдена')
 	if (idError) return { data: null, error: idError }
-	await promotionRepository.setActive(db, id, isActive)
+	await promotionRepository.setActive(id, isActive)
 
 	invalidatePromos()
 	return { data: { isActive }, error: null }
@@ -71,7 +70,7 @@ export async function deletePromotion(id: string): Promise<ActionResult<{ delete
 
 	const idError = uuidOrError(id, 'Акция не найдена')
 	if (idError) return { data: null, error: idError }
-	await promotionRepository.delete(db, id)
+	await promotionRepository.delete(id)
 
 	invalidatePromos()
 	return { data: { deleted: true }, error: null }

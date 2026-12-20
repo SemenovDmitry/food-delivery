@@ -1,6 +1,6 @@
 'use server'
 
-import { db } from '@/db'
+import { withTransaction } from '@/db'
 import { invalidateMenu, parseOrError, uuidOrError } from '@/lib/actions/kit'
 import { plural } from '@/lib/format'
 import { isUuid } from '@/lib/id'
@@ -51,26 +51,29 @@ export async function createProduct(
 	// новый товар — в конец своей категории (Q26)
 	const last = await productRepository.lastPositionInCategory(data.categoryId)
 
-	const id = await db.transaction(async (tx) => {
-		const created = await productRepository.create(tx, {
-			categoryId: data.categoryId,
-			name: data.name,
-			description: data.description || null,
-			price: data.priceRubles,
-			type: data.type,
-			emoji: data.emoji,
-			isActive: data.isActive,
-			position: (last ?? -1) + 1,
-		})
+	const id = await withTransaction(async (tx) => {
+		const created = await productRepository.create(
+			{
+				categoryId: data.categoryId,
+				name: data.name,
+				description: data.description || null,
+				price: data.priceRubles,
+				type: data.type,
+				emoji: data.emoji,
+				isActive: data.isActive,
+				position: (last ?? -1) + 1,
+			},
+			tx,
+		)
 
 		if (data.type === 'set' && data.components.length > 0) {
 			await productRepository.createSetItems(
-				tx,
 				data.components.map((component) => ({
 					setId: created.id,
 					productId: component.productId,
 					qty: component.qty,
 				})),
+				tx,
 			)
 		}
 		return created.id
@@ -93,29 +96,33 @@ export async function updateProduct(
 	const refError = await validateReferences(data, id)
 	if (refError) return { data: null, error: refError }
 
-	await db.transaction(async (tx) => {
-		await productRepository.update(tx, id, {
-			categoryId: data.categoryId,
-			name: data.name,
-			description: data.description || null,
-			price: data.priceRubles,
-			type: data.type,
-			emoji: data.emoji,
-			isActive: data.isActive,
-			updatedAt: new Date(),
-			// position не трогаем: порядок меняет только DnD (Q26)
-		})
+	await withTransaction(async (tx) => {
+		await productRepository.update(
+			id,
+			{
+				categoryId: data.categoryId,
+				name: data.name,
+				description: data.description || null,
+				price: data.priceRubles,
+				type: data.type,
+				emoji: data.emoji,
+				isActive: data.isActive,
+				updatedAt: new Date(),
+				// position не трогаем: порядок меняет только DnD (Q26)
+			},
+			tx,
+		)
 
 		// состав пересоздаётся (паттерн сидера): уход из set — состав пустеет
-		await productRepository.deleteSetItems(tx, id)
+		await productRepository.deleteSetItems(id, tx)
 		if (data.type === 'set' && data.components.length > 0) {
 			await productRepository.createSetItems(
-				tx,
 				data.components.map((component) => ({
 					setId: id,
 					productId: component.productId,
 					qty: component.qty,
 				})),
+				tx,
 			)
 		}
 	})
@@ -139,7 +146,7 @@ export async function setProductActive(
 	const product = await productRepository.findImage(id)
 	if (!product) return { data: null, error: 'Товар не найден' }
 
-	await productRepository.setActive(db, id, isActive)
+	await productRepository.setActive(id, isActive)
 
 	invalidateMenu('/admin/products')
 	return { data: { isActive }, error: null }
@@ -164,7 +171,7 @@ export async function deleteProduct(id: string): Promise<ActionResult<{ deleted:
 		}
 	}
 
-	await productRepository.delete(db, id)
+	await productRepository.delete(id)
 
 	invalidateMenu('/admin/products')
 	return { data: { deleted: true }, error: null }
@@ -184,9 +191,9 @@ export async function reorderProducts(
 		return { data: null, error: 'Некорректный порядок товаров' }
 	}
 
-	await db.transaction(async (tx) => {
+	await withTransaction(async (tx) => {
 		for (const [position, id] of ids.entries()) {
-			await productRepository.setPosition(tx, id, position)
+			await productRepository.setPosition(id, position, tx)
 		}
 	})
 

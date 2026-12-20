@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { db } from '@/db'
 import type { ChatThread } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import type { ChatIdentity } from '@/lib/ws-protocol'
@@ -34,7 +33,7 @@ export async function resolveCustomerThread(params: {
 		// guest_token освобождаем: старая кука не должна давать доступ к треду
 		if (guestToken && isUuid(guestToken)) {
 			try {
-				const adopted = await chatRepository.adoptGuest(db, guestToken, userId)
+				const adopted = await chatRepository.adoptGuest(guestToken, userId)
 				if (adopted) return adopted
 			} catch {
 				// unique(user_id) от параллельного init — тред уже создан, читаем ниже
@@ -44,7 +43,7 @@ export async function resolveCustomerThread(params: {
 			// fallthrough: своего нет — создаём ниже
 		}
 
-		const created = await chatRepository.create(db, { userId })
+		const created = await chatRepository.create({ userId })
 		if (created) return created
 		const afterRace = await chatRepository.findByUserId(userId)
 		if (!afterRace) throw new Error('chat: тред клиента не создался')
@@ -54,7 +53,7 @@ export async function resolveCustomerThread(params: {
 	if (guestToken) {
 		const existing = await chatRepository.findByToken(guestToken)
 		if (existing) return existing
-		const created = await chatRepository.create(db, { guestToken })
+		const created = await chatRepository.create({ guestToken })
 		if (created) return created
 		const afterRace = await chatRepository.findByToken(guestToken)
 		if (!afterRace) throw new Error('chat: гостевой тред не создался')

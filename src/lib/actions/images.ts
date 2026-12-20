@@ -3,7 +3,6 @@
 import { createHash } from 'node:crypto'
 import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import sharp from 'sharp'
-import { db } from '@/db'
 import { invalidateMenu, uuidOrError } from '@/lib/actions/kit'
 import { imageUrlFor, S3_BUCKET, s3Client } from '@/lib/s3'
 import { requireAdmin } from '@/lib/session'
@@ -56,7 +55,7 @@ export async function uploadProductImage(
 		}),
 	)
 
-	await productRepository.setImage(db, productId, key)
+	await productRepository.setImage(productId, key)
 
 	// прежний объект больше не нужен — ключ сменился
 	const oldKey = product.imageUrl
@@ -83,7 +82,7 @@ export async function removeProductImage(
 	const product = await productRepository.findImage(productId)
 	if (!product) return { data: null, error: 'Товар не найден' }
 
-	await productRepository.setImage(db, productId, null)
+	await productRepository.setImage(productId, null)
 
 	if (product.imageUrl) {
 		try {

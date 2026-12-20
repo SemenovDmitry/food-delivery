@@ -1,6 +1,6 @@
 'use server'
 
-import { db } from '@/db'
+import { withTransaction } from '@/db'
 import { invalidateMenu, parseOrError, positiveIntOrError } from '@/lib/actions/kit'
 import { plural } from '@/lib/format'
 import { type CategoryFormValues, categoryFormSchema } from '@/lib/schemas/category'
@@ -28,7 +28,7 @@ export async function createCategory(
 
 	// позиция новой — в конец списка (Q26)
 	const last = await categoryRepository.lastPosition()
-	const created = await categoryRepository.create(db, {
+	const created = await categoryRepository.create({
 		...parsed.data,
 		position: (last ?? -1) + 1,
 	})
@@ -51,7 +51,7 @@ export async function updateCategory(
 		return { data: null, error: 'Категория с таким slug уже есть' }
 	}
 
-	await categoryRepository.update(db, id, parsed.data)
+	await categoryRepository.update(id, parsed.data)
 
 	invalidateMenu('/admin/categories')
 	return { data: { id }, error: null }
@@ -75,9 +75,9 @@ export async function reorderCategories(
 		return { data: null, error: 'Некорректный порядок категорий' }
 	}
 
-	await db.transaction(async (tx) => {
+	await withTransaction(async (tx) => {
 		for (const [position, id] of ids.entries()) {
-			await categoryRepository.setPosition(tx, id, position)
+			await categoryRepository.setPosition(id, position, tx)
 		}
 	})
 
@@ -100,7 +100,7 @@ export async function deleteCategory(id: number): Promise<ActionResult<{ deleted
 		}
 	}
 
-	await categoryRepository.delete(db, id)
+	await categoryRepository.delete(id)
 
 	invalidateMenu('/admin/categories')
 	return { data: { deleted: true }, error: null }

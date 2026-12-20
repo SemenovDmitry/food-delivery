@@ -23,7 +23,6 @@ export type LiveUser = {
 }
 
 export const userRepository = {
-	/** Живой срез аккаунта: гарды сессии/бана (cookieCache не доверяем, этап 5) */
 	async findLive(userId: string): Promise<LiveUser | null> {
 		const [row] = await db
 			.select({
@@ -42,7 +41,6 @@ export const userRepository = {
 		return row?.email ?? null
 	},
 
-	/** Живой статус аккаунта по телефону: гарды входа/регистрации ДО better-auth (§5.15) */
 	async findByPhone(
 		phoneNumber: string,
 	): Promise<{ id: string; bannedAt: Date | null; deletedAt: Date | null } | null> {
@@ -58,28 +56,18 @@ export const userRepository = {
 		return row?.id ?? null
 	},
 
-	/** Привязка настоящего email до запроса кода (этап 3, Q1/Q5) */
-	async setEmail(tx: DbExecutor, userId: string, email: string): Promise<void> {
+	async setEmail(userId: string, email: string, tx: DbExecutor = db): Promise<void> {
 		await tx.update(user).set({ email, updatedAt: new Date() }).where(eq(user.id, userId))
 	},
 
-	/** Бан/разбан (этап 5, Q14): bannedAt = now | null */
-	async setBanned(tx: DbExecutor, userId: string, bannedAt: Date | null): Promise<void> {
+	async setBanned(userId: string, bannedAt: Date | null, tx: DbExecutor = db): Promise<void> {
 		await tx.update(user).set({ bannedAt, updatedAt: new Date() }).where(eq(user.id, userId))
 	},
 
-	/** Архив/восстановление (Q24): deletedAt = now | null (soft delete) */
-	async setDeleted(tx: DbExecutor, userId: string, deletedAt: Date | null): Promise<void> {
+	async setDeleted(userId: string, deletedAt: Date | null, tx: DbExecutor = db): Promise<void> {
 		await tx.update(user).set({ deletedAt, updatedAt: new Date() }).where(eq(user.id, userId))
 	},
 
-	/**
-	 * Список пользователей для /admin/users (этап 5, Q12/Q24): по умолчанию видны
-	 * активные (deleted_at IS NULL), archived=1 — только архив; поиск ?q= — ilike
-	 * по email/телефону/имени, плюс телефон по цифрам запроса (храним в маске
-	 * «+7 XXX XXX-XX-XX» — осколок «0001» без цифровой ветки не находится).
-	 * Σзаказов left join'ом (без N+1). Пагинация (Q19). Без кеша: админские данные.
-	 */
 	async listAdmin({
 		q,
 		page,

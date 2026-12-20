@@ -102,7 +102,11 @@ export const chatRepository = {
 	 * conditional UPDATE по userId IS NULL (паттерн cancelOrder). Потоки сообщений
 	 * не мержатся, осиротевший гостевой тред принят.
 	 */
-	async adoptGuest(tx: DbExecutor, guestToken: string, userId: string): Promise<ChatThread | null> {
+	async adoptGuest(
+		guestToken: string,
+		userId: string,
+		tx: DbExecutor = db,
+	): Promise<ChatThread | null> {
 		const [adopted] = await tx
 			.update(chatThreads)
 			.set({ userId, guestToken: null, updatedAt: new Date() })
@@ -113,8 +117,8 @@ export const chatRepository = {
 
 	/** Создание треда; гонку параллельных init гасит onConflictDoNothing → null */
 	async create(
-		tx: DbExecutor,
 		values: { userId?: string; guestToken?: string },
+		tx: DbExecutor = db,
 	): Promise<ChatThread | null> {
 		const [created] = await tx.insert(chatThreads).values(values).onConflictDoNothing().returning()
 		return created ?? null

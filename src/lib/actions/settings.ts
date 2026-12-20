@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { db } from '@/db'
+import { withTransaction } from '@/db'
 import { parseOrError } from '@/lib/actions/kit'
 import {
 	type DeliverySettingsFormValues,
@@ -19,13 +19,13 @@ export async function saveDeliverySettings(
 	const parsed = parseOrError(deliverySettingsServerSchema, values, 'Проверьте поля формы')
 	if (parsed.data === null) return parsed
 
-	await db.transaction(async (tx) => {
+	await withTransaction(async (tx) => {
 		const upserts = [
 			{ key: 'delivery_fee', value: String(parsed.data.deliveryFeeRubles) },
 			{ key: 'free_delivery_threshold', value: String(parsed.data.freeDeliveryThresholdRubles) },
 		]
 		for (const entry of upserts) {
-			await settingsRepository.upsert(tx, entry)
+			await settingsRepository.upsert(entry, tx)
 		}
 	})
 

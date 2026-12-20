@@ -1,7 +1,6 @@
 import 'server-only'
 
 import { cookies } from 'next/headers'
-import { db } from '@/db'
 import type { Cart } from '@/db/schema'
 import { calcDiscount, promoStateReason, toCalcLines } from '@/lib/promo'
 import { getSession } from '@/lib/session'
@@ -31,7 +30,7 @@ export async function getOrCreateCart(): Promise<Cart> {
 	if (owner.userId) {
 		const userCart = await cartRepository.findByUserId(owner.userId)
 		if (userCart) return userCart
-		return cartRepository.create(db, { userId: owner.userId })
+		return cartRepository.create({ userId: owner.userId })
 	}
 
 	if (owner.cookieId) {
@@ -39,7 +38,7 @@ export async function getOrCreateCart(): Promise<Cart> {
 		if (found) return found
 	}
 
-	const created = await cartRepository.create(db)
+	const created = await cartRepository.create()
 	const cookieStore = await cookies()
 	cookieStore.set(CART_COOKIE, created.id, {
 		httpOnly: true,
@@ -78,19 +77,19 @@ export async function resolveCartPromo(
 	if (!promo) {
 		// удалённая админом акция (FK set null на carts.promoId не сработал бы —
 		// promoId остаётся строкой) — как неактивная: снять с корзины
-		await cartRepository.setPromo(db, cartId, null)
+		await cartRepository.setPromo(cartId, null)
 		return { data: null, error: 'Промокод больше не действует' }
 	}
 
 	const stateReason = promoStateReason(promo, new Date())
 	if (stateReason) {
-		await cartRepository.setPromo(db, cartId, null)
+		await cartRepository.setPromo(cartId, null)
 		return { data: null, error: stateReason }
 	}
 
 	const discount = calcDiscount(toCalcLines(lines), promo)
 	if (!discount.applicable) {
-		await cartRepository.setPromo(db, cartId, null)
+		await cartRepository.setPromo(cartId, null)
 		return { data: null, error: discount.reason }
 	}
 

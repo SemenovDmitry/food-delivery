@@ -4,7 +4,6 @@ import type { Setting } from '@/db/schema'
 import { settings } from '@/db/schema'
 
 export const settingsRepository = {
-	/** Строки settings по ключам (значения — строки, парсинг и фолбэки у потребителей) */
 	async listByKeys(keys: readonly string[]): Promise<Setting[]> {
 		return await db
 			.select()
@@ -12,8 +11,7 @@ export const settingsRepository = {
 			.where(inArray(settings.key, [...keys]))
 	},
 
-	/** Upsert по ключу (tx upsert'ов saveDeliverySettings) */
-	async upsert(tx: DbExecutor, entry: { key: string; value: string }): Promise<void> {
+	async upsert(entry: { key: string; value: string }, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.insert(settings)
 			.values({ ...entry, updatedAt: new Date() })

@@ -1,4 +1,4 @@
-import { db } from '@/db'
+import { withTransaction } from '@/db'
 import type { OrderStatus } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
@@ -100,31 +100,34 @@ export async function transitionOrderStatus(
 		order.paymentStatus === 'pending' &&
 		(next === 'delivered' || next === 'picked_up')
 
-	const updated = await db.transaction(async (tx) => {
+	const updated = await withTransaction(async (tx) => {
 		const applied = await orderRepository.transition(
-			tx,
 			orderId,
 			order.status,
 			next,
 			collectOnReceipt,
+			tx,
 		)
 		if (!applied) return false // гонка: статус ушёл вперёд между select и update
 
-		await orderRepository.createStatusEvent(tx, orderId, next)
+		await orderRepository.createStatusEvent(orderId, next, tx)
 
 		// SMS «заказ готов» — аутбокс в той же транзакции, что и событие (§5.16):
 		// откатится вместе со статусом, дубли не рождаются (ready проходится один раз)
 		if (next === 'ready') {
-			await notificationRepository.create(tx, {
-				channel: 'sms',
-				event: 'order.ready',
-				payload: {
-					to: order.phone,
-					text: orderReadySms(orderId, fulfillment),
-					orderId,
-					fulfillment,
+			await notificationRepository.create(
+				{
+					channel: 'sms',
+					event: 'order.ready',
+					payload: {
+						to: order.phone,
+						text: orderReadySms(orderId, fulfillment),
+						orderId,
+						fulfillment,
+					},
 				},
-			})
+				tx,
+			)
 		}
 		return true
 	})
@@ -169,13 +172,17 @@ export async function cancelOrderCore(
 			return { data: null, error: 'Провайдер оплаты не поддерживает возврат' }
 		}
 
-		const cancelled = await db.transaction(async (tx) => {
-			const applied = await orderRepository.cancel(tx, orderId, targetStatuses, nextStatus, {
-				paidOnly: true,
-			})
+		const cancelled = await withTransaction(async (tx) => {
+			const applied = await orderRepository.cancel(
+				orderId,
+				targetStatuses,
+				nextStatus,
+				{ paidOnly: true },
+				tx,
+			)
 			if (!applied) return false // гонка: статус ушёл вперёд
-			await paymentRepository.markRefunding(tx, payment.id)
-			await orderRepository.createStatusEvent(tx, orderId, nextStatus)
+			await paymentRepository.markRefunding(payment.id, tx)
+			await orderRepository.createStatusEvent(orderId, nextStatus, tx)
 			return true
 		})
 		if (!cancelled) return { data: null, error: raceError }
@@ -193,10 +200,10 @@ export async function cancelOrderCore(
 			)
 			return { data: { cancelled: true, refunded: false }, error: null }
 		}
-		await paymentRepository.markRefundCompleted(db, payment.id)
+		await paymentRepository.markRefundCompleted(payment.id)
 		// order-level paymentStatus → refunded: чип «Возвращено» доезжает
 		// существующим поллинг-DTO без его расширения (спека #8)
-		await paymentRepository.markOrderRefunded(db, orderId)
+		await paymentRepository.markOrderRefunded(orderId)
 
 		return { data: { cancelled: true, refunded: true }, error: null }
 	}
@@ -204,10 +211,10 @@ export async function cancelOrderCore(
 	// Неоплаченный — прежний путь отмены (этап 4), conditional UPDATE по
 	// множеству отменяемых статусов (гонка «кухня шагнула» вендорскую отмену
 	// не запрещает — легальность решает матрица, не мгновенный срез)
-	const cancelled = await db.transaction(async (tx) => {
-		const applied = await orderRepository.cancel(tx, orderId, targetStatuses, nextStatus)
+	const cancelled = await withTransaction(async (tx) => {
+		const applied = await orderRepository.cancel(orderId, targetStatuses, nextStatus, undefined, tx)
 		if (!applied) return false
-		await orderRepository.createStatusEvent(tx, orderId, nextStatus)
+		await orderRepository.createStatusEvent(orderId, nextStatus, tx)
 		return true
 	})
 	if (!cancelled) return { data: null, error: raceError }

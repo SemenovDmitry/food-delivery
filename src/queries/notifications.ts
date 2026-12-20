@@ -4,7 +4,6 @@ import type { Notification } from '@/db/schema'
 import { notifications } from '@/db/schema'
 
 export const notificationRepository = {
-	/** Батч флушера: pending по createdAt (батч 20, §5.16) */
 	async listPending(limit: number): Promise<Notification[]> {
 		return await db
 			.select()
@@ -14,27 +13,21 @@ export const notificationRepository = {
 			.limit(limit)
 	},
 
-	async markSent(tx: DbExecutor, id: string): Promise<void> {
+	async markSent(id: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(notifications)
 			.set({ status: 'sent', updatedAt: new Date() })
 			.where(eq(notifications.id, id))
 	},
 
-	/** failed — терминален, ретраев нет (§5.16) */
-	async markFailed(tx: DbExecutor, id: string, error: string): Promise<void> {
+	async markFailed(id: string, error: string, tx: DbExecutor = db): Promise<void> {
 		await tx
 			.update(notifications)
 			.set({ status: 'failed', error, updatedAt: new Date() })
 			.where(eq(notifications.id, id))
 	},
 
-	/**
-	 * Строка аутбокса. Событийные уведомления (SMS «заказ готов») пишутся в той
-	 * же транзакции, что событие (§5.16); интерактивные OTP шлются напрямую
-	 * (direct send, мимо флушера).
-	 */
-	async create(tx: DbExecutor, values: typeof notifications.$inferInsert): Promise<void> {
+	async create(values: typeof notifications.$inferInsert, tx: DbExecutor = db): Promise<void> {
 		await tx.insert(notifications).values(values)
 	},
 }

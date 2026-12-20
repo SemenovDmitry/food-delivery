@@ -12,3 +12,10 @@ export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 /** db или транзакция caller'а: примитивы слоя queries работают в обоих режимах */
 export type DbExecutor = typeof db | DbTx
+
+/**
+ * Открыть транзакцию вне слоя данных (владельцы операций в lib/actions зовут её
+ * вместо db.transaction): сырой хендл db не покидает слой данных — импорт-гвард
+ * db-guard.test.ts. Тело транзакции зовёт методы репозиториев с явным tx.
+ */
+export const withTransaction = <T>(fn: (tx: DbTx) => Promise<T>): Promise<T> => db.transaction(fn)
