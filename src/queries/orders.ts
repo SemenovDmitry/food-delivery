@@ -1,5 +1,5 @@
 import type { SQL } from 'drizzle-orm'
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, lt, lte, ne, or } from 'drizzle-orm'
 
 import { type DbExecutor, db } from '@/db'
 import type { Order, OrderItem, OrderStatus, OrderStatusEvent, Promotion } from '@/db/schema'
@@ -31,6 +31,134 @@ export async function insertOrderStatusEvent(
 	status: OrderStatus,
 ): Promise<void> {
 	await tx.insert(orderStatusEvents).values({ orderId, status })
+}
+
+/** Срез заказа для гвардов forward-перехода (transitionOrderStatus); phone — для SMS */
+export async function getOrderForTransition(orderId: string) {
+	const [order] = await db
+		.select({
+			status: orders.status,
+			paymentStatus: orders.paymentStatus,
+			paymentMethod: orders.paymentMethod,
+			fulfillment: orders.fulfillment,
+			phone: orders.phone,
+		})
+		.from(orders)
+		.where(eq(orders.id, orderId))
+	return order ?? null
+}
+
+/** Срез заказа для матрицы отмены (cancelOrderCore) */
+export async function getOrderForCancel(orderId: string) {
+	const [order] = await db
+		.select({
+			status: orders.status,
+			paymentStatus: orders.paymentStatus,
+			paymentMethod: orders.paymentMethod,
+		})
+		.from(orders)
+		.where(eq(orders.id, orderId))
+	return order ?? null
+}
+
+/** Свежий статус заказа внутри tx (диагностика частичного применения paid) */
+export async function findOrderStatus(tx: DbExecutor, orderId: string): Promise<string | null> {
+	const [row] = await tx
+		.select({ status: orders.status })
+		.from(orders)
+		.where(eq(orders.id, orderId))
+	return row?.status ?? null
+}
+
+/**
+ * Forward-переход строки заказа: гонка «статус ушёл вперёд» между select
+ * гвардов и UPDATE → false. collectOnReceipt (Q21) переворачивает paymentStatus
+ * в том же UPDATE — деньги собраны в момент передачи.
+ */
+export async function transitionOrderRow(
+	tx: DbExecutor,
+	orderId: string,
+	from: string,
+	next: OrderStatus,
+	collectOnReceipt: boolean,
+): Promise<boolean> {
+	const rows = await tx
+		.update(orders)
+		.set({
+			status: next,
+			...(collectOnReceipt ? { paymentStatus: 'paid' as const } : {}),
+			updatedAt: new Date(),
+		})
+		.where(and(eq(orders.id, orderId), eq(orders.status, from)))
+		.returning({ id: orders.id })
+	return rows.length > 0
+}
+
+/**
+ * Условная отмена строки заказа: WHERE по всему множеству отменяемых статусов —
+ * гонка «кухня шагнула» вендорскую отмену не запрещает (легальность решает
+ * матрица cancelPath). paidOnly — refund-ветка (tx1): платёж должен остаться
+ * оплаченным.
+ */
+export async function cancelOrderRow(
+	tx: DbExecutor,
+	orderId: string,
+	cancellableStatuses: readonly OrderStatus[],
+	nextStatus: OrderStatus,
+	opts?: { paidOnly?: boolean },
+): Promise<boolean> {
+	const rows = await tx
+		.update(orders)
+		.set({ status: nextStatus, updatedAt: new Date() })
+		.where(
+			and(
+				eq(orders.id, orderId),
+				inArray(orders.status, [...cancellableStatuses]),
+				...(opts?.paidOnly ? [eq(orders.paymentStatus, 'paid')] : []),
+			),
+		)
+		.returning({ id: orders.id })
+	return rows.length > 0
+}
+
+/** Кандидаты Свипа: неоплаченные онлайн-заказы за пределами Окна оплаты */
+export async function getOrdersWithExpiredPaymentWindow(cutoff: Date): Promise<{ id: string }[]> {
+	return await db
+		.select({ id: orders.id })
+		.from(orders)
+		.where(
+			and(
+				eq(orders.paymentMethod, 'online'),
+				eq(orders.paymentStatus, 'pending'),
+				inArray(orders.status, [...ACTIVE_STATUSES]),
+				lt(orders.createdAt, cutoff),
+			),
+		)
+}
+
+/**
+ * Кандидаты продвижения автоджобы: активные и «застрявшие» дольше интервала.
+ * Неоплаченные online исключены здесь: их продвижение гвардится ядром, а судьбу
+ * решает Свип по окну — дёргать ядро ради отказа каждый тик незачем.
+ */
+export async function getOrdersToAdvance(cutoff: Date) {
+	return await db
+		.select({
+			id: orders.id,
+			status: orders.status,
+			fulfillment: orders.fulfillment,
+			paymentMethod: orders.paymentMethod,
+			paymentStatus: orders.paymentStatus,
+		})
+		.from(orders)
+		.where(
+			and(
+				inArray(orders.status, [...ACTIVE_STATUSES]),
+				lte(orders.updatedAt, cutoff),
+				// De Morgan: НЕ (online И pending) — тип not(and()) в drizzle | undefined
+				or(ne(orders.paymentMethod, 'online'), ne(orders.paymentStatus, 'pending')),
+			),
+		)
 }
 
 export type OrderDetails = {

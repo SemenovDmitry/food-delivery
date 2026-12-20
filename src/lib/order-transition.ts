@@ -1,7 +1,5 @@
-import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '@/db'
 import type { OrderStatus } from '@/db/schema'
-import { notifications, orderStatusEvents, orders, payments } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
 import { orderReadySms } from '@/lib/notifications/order-ready'
@@ -16,6 +14,20 @@ import {
 } from '@/lib/order-timeline'
 import { getPaymentProvider } from '@/lib/payments'
 import type { ActionResult } from '@/lib/types'
+import { insertNotification } from '@/queries/notifications'
+import {
+	cancelOrderRow,
+	getOrderForCancel,
+	getOrderForTransition,
+	insertOrderStatusEvent,
+	transitionOrderRow,
+} from '@/queries/orders'
+import {
+	findPaymentForRefund,
+	markOrderRefunded,
+	markPaymentRefunding,
+	markRefundCompleted,
+} from '@/queries/payments'
 
 const log = logger.child({ component: 'order-transition' })
 
@@ -75,16 +87,7 @@ export async function transitionOrderStatus(
 		return { data: { status: next }, error: null }
 	}
 
-	const [order] = await db
-		.select({
-			status: orders.status,
-			paymentStatus: orders.paymentStatus,
-			paymentMethod: orders.paymentMethod,
-			fulfillment: orders.fulfillment,
-			phone: orders.phone,
-		})
-		.from(orders)
-		.where(eq(orders.id, orderId))
+	const order = await getOrderForTransition(orderId)
 	if (!order) return { data: null, error: 'Заказ не найден' }
 	if (!isOrderStatus(order.status)) return { data: null, error: 'Заказ в недопустимом статусе' }
 
@@ -109,23 +112,15 @@ export async function transitionOrderStatus(
 		(next === 'delivered' || next === 'picked_up')
 
 	const updated = await db.transaction(async (tx) => {
-		const rows = await tx
-			.update(orders)
-			.set({
-				status: next,
-				...(collectOnReceipt ? { paymentStatus: 'paid' as const } : {}),
-				updatedAt: new Date(),
-			})
-			.where(and(eq(orders.id, orderId), eq(orders.status, order.status)))
-			.returning({ id: orders.id })
-		if (rows.length === 0) return false // гонка: статус ушёл вперёд между select и update
+		const applied = await transitionOrderRow(tx, orderId, order.status, next, collectOnReceipt)
+		if (!applied) return false // гонка: статус ушёл вперёд между select и update
 
-		await tx.insert(orderStatusEvents).values({ orderId, status: next })
+		await insertOrderStatusEvent(tx, orderId, next)
 
 		// SMS «заказ готов» — аутбокс в той же транзакции, что и событие (§5.16):
 		// откатится вместе со статусом, дубли не рождаются (ready проходится один раз)
 		if (next === 'ready') {
-			await tx.insert(notifications).values({
+			await insertNotification(tx, {
 				channel: 'sms',
 				event: 'order.ready',
 				payload: {
@@ -158,14 +153,7 @@ export async function cancelOrderCore(
 	const raceError = opts?.raceError ?? 'Статус уже изменён — обновите страницу'
 	if (!isUuid(orderId)) return { data: null, error: 'Заказ не найден' }
 
-	const [order] = await db
-		.select({
-			status: orders.status,
-			paymentStatus: orders.paymentStatus,
-			paymentMethod: orders.paymentMethod,
-		})
-		.from(orders)
-		.where(eq(orders.id, orderId))
+	const order = await getOrderForCancel(orderId)
 	if (!order) return { data: null, error: 'Заказ не найден' }
 	if (!isOrderStatus(order.status)) return { data: null, error: 'Заказ в недопустимом статусе' }
 
@@ -177,10 +165,7 @@ export async function cancelOrderCore(
 	const targetStatuses = [...cancellableFor(cancelledBy)]
 
 	if (path.data === 'refund') {
-		const [payment] = await db
-			.select({ id: payments.id, externalId: payments.externalId, amount: payments.amount })
-			.from(payments)
-			.where(eq(payments.orderId, orderId))
+		const payment = await findPaymentForRefund(orderId)
 		if (!payment?.externalId) {
 			return { data: null, error: 'Платёж не найден — возврат невозможен' }
 		}
@@ -190,23 +175,12 @@ export async function cancelOrderCore(
 		}
 
 		const cancelled = await db.transaction(async (tx) => {
-			const rows = await tx
-				.update(orders)
-				.set({ status: nextStatus, updatedAt: new Date() })
-				.where(
-					and(
-						eq(orders.id, orderId),
-						inArray(orders.status, [...targetStatuses]),
-						eq(orders.paymentStatus, 'paid'),
-					),
-				)
-				.returning({ id: orders.id })
-			if (rows.length === 0) return false // гонка: статус ушёл вперёд
-			await tx
-				.update(payments)
-				.set({ status: 'refunding', updatedAt: new Date() })
-				.where(and(eq(payments.id, payment.id), eq(payments.status, 'paid')))
-			await tx.insert(orderStatusEvents).values({ orderId, status: nextStatus })
+			const applied = await cancelOrderRow(tx, orderId, targetStatuses, nextStatus, {
+				paidOnly: true,
+			})
+			if (!applied) return false // гонка: статус ушёл вперёд
+			await markPaymentRefunding(tx, payment.id)
+			await insertOrderStatusEvent(tx, orderId, nextStatus)
 			return true
 		})
 		if (!cancelled) return { data: null, error: raceError }
@@ -224,16 +198,10 @@ export async function cancelOrderCore(
 			)
 			return { data: { cancelled: true, refunded: false }, error: null }
 		}
-		await db
-			.update(payments)
-			.set({ status: 'refunded', updatedAt: new Date() })
-			.where(and(eq(payments.id, payment.id), eq(payments.status, 'refunding')))
+		await markRefundCompleted(db, payment.id)
 		// order-level paymentStatus → refunded: чип «Возвращено» доезжает
 		// существующим поллинг-DTO без его расширения (спека #8)
-		await db
-			.update(orders)
-			.set({ paymentStatus: 'refunded', updatedAt: new Date() })
-			.where(and(eq(orders.id, orderId), eq(orders.paymentStatus, 'paid')))
+		await markOrderRefunded(db, orderId)
 
 		return { data: { cancelled: true, refunded: true }, error: null }
 	}
@@ -242,13 +210,9 @@ export async function cancelOrderCore(
 	// множеству отменяемых статусов (гонка «кухня шагнула» вендорскую отмену
 	// не запрещает — легальность решает матрица, не мгновенный срез)
 	const cancelled = await db.transaction(async (tx) => {
-		const rows = await tx
-			.update(orders)
-			.set({ status: nextStatus, updatedAt: new Date() })
-			.where(and(eq(orders.id, orderId), inArray(orders.status, [...targetStatuses])))
-			.returning({ id: orders.id })
-		if (rows.length === 0) return false
-		await tx.insert(orderStatusEvents).values({ orderId, status: nextStatus })
+		const applied = await cancelOrderRow(tx, orderId, targetStatuses, nextStatus)
+		if (!applied) return false
+		await insertOrderStatusEvent(tx, orderId, nextStatus)
 		return true
 	})
 	if (!cancelled) return { data: null, error: raceError }

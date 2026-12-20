@@ -1,11 +1,9 @@
-import { and, eq, inArray, lt } from 'drizzle-orm'
-import type { db } from '@/db'
-import { orderStatusEvents, orders, payments } from '@/db/schema'
-import { ACTIVE_STATUSES } from '@/lib/order-timeline'
-import { paymentWindowCutoff } from './window'
+import type { DbTx } from '@/db'
+import { insertOrderStatusEvent } from '@/queries/orders'
+import { cancelPaymentByOrderId, cancelTimedOutOrderRow } from '@/queries/payments'
 
 /** Транзакция caller'а — извлечена из сигнатуры db.transaction (drizzle postgres-js) */
-export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type { DbTx }
 
 /** Исходы операции Тайм-аута: канонический путь исполнен | заказ уже разрешили (гонка) */
 export type TimeoutOutcome = 'timed-out' | 'already-resolved'
@@ -31,24 +29,10 @@ export type TimeoutOutcome = 'timed-out' | 'already-resolved'
  * Свип тихо пропускает (платёж закрыл тот, кто отменил заказ).
  */
 export async function timeoutExpiredOrder(tx: DbTx, orderId: string): Promise<TimeoutOutcome> {
-	const timedOut = await tx
-		.update(orders)
-		.set({ status: 'cancelled_by_timeout', updatedAt: new Date() })
-		.where(
-			and(
-				eq(orders.id, orderId),
-				eq(orders.paymentStatus, 'pending'),
-				inArray(orders.status, [...ACTIVE_STATUSES]),
-				lt(orders.createdAt, paymentWindowCutoff()),
-			),
-		)
-		.returning({ id: orders.id })
-	if (timedOut.length === 0) return 'already-resolved'
+	const timedOut = await cancelTimedOutOrderRow(tx, orderId)
+	if (!timedOut) return 'already-resolved'
 
-	await tx
-		.update(payments)
-		.set({ status: 'cancelled', updatedAt: new Date() })
-		.where(eq(payments.orderId, orderId))
-	await tx.insert(orderStatusEvents).values({ orderId, status: 'cancelled_by_timeout' })
+	await cancelPaymentByOrderId(tx, orderId)
+	await insertOrderStatusEvent(tx, orderId, 'cancelled_by_timeout')
 	return 'timed-out'
 }

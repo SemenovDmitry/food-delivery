@@ -1,6 +1,5 @@
-import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '@/db'
-import { payments } from '@/db/schema'
+import { findPaymentIdByOrderId, markPaymentProcessing } from '@/queries/payments'
 import { getPaymentProvider } from './index'
 import type { InitiateResult } from './types'
 
@@ -30,11 +29,8 @@ export async function startOnlinePayment(input: {
 	/** Выбранный банк (confirm-роут); createOrder инициирует без банка (Q6) */
 	providerCode?: string
 }): Promise<StartOutcome> {
-	const [payment] = await db
-		.select({ id: payments.id })
-		.from(payments)
-		.where(eq(payments.orderId, input.orderId))
-	if (!payment) return { kind: 'conflict' }
+	const paymentId = await findPaymentIdByOrderId(input.orderId)
+	if (!paymentId) return { kind: 'conflict' }
 
 	let initiated: InitiateResult
 	try {
@@ -46,23 +42,11 @@ export async function startOnlinePayment(input: {
 		return { kind: 'provider-failed' }
 	}
 
-	const updated = await db
-		.update(payments)
-		.set({
-			// undefined (createOrder) → колонка не входит в UPDATE
-			provider: input.providerCode,
-			status: 'processing',
-			externalId: initiated.externalId,
-			updatedAt: new Date(),
-		})
-		.where(
-			and(
-				eq(payments.id, payment.id),
-				inArray(payments.status, ['created', 'failed', 'processing']),
-			),
-		)
-		.returning({ id: payments.id })
-	if (updated.length === 0) return { kind: 'conflict' }
+	const updated = await markPaymentProcessing(db, paymentId, {
+		provider: input.providerCode,
+		externalId: initiated.externalId,
+	})
+	if (updated === 0) return { kind: 'conflict' }
 
 	return { kind: 'started', redirectUrl: initiated.redirectUrl }
 }

@@ -1,13 +1,12 @@
-import { and, eq, inArray, lt, lte, ne, or } from 'drizzle-orm'
 import { db } from '@/db'
-import { orders } from '@/db/schema'
 import { env } from '@/lib/env'
 import { shortOrderId } from '@/lib/id'
 import { logger } from '@/lib/logger'
-import { ACTIVE_STATUSES, fulfillmentOf, isOrderStatus, nextStatuses } from '@/lib/order-timeline'
+import { fulfillmentOf, isOrderStatus, nextStatuses } from '@/lib/order-timeline'
 import { transitionOrderStatus } from '@/lib/order-transition'
 import { timeoutExpiredOrder } from '@/lib/payments/timeout'
 import { paymentWindowCutoff } from '@/lib/payments/window'
+import { getOrdersToAdvance, getOrdersWithExpiredPaymentWindow } from '@/queries/orders'
 
 const log = logger.child({ component: 'autostatus' })
 
@@ -37,17 +36,7 @@ const log = logger.child({ component: 'autostatus' })
 async function sweepExpiredOnlineOrders(): Promise<number> {
 	const cutoff = paymentWindowCutoff()
 
-	const candidates = await db
-		.select({ id: orders.id })
-		.from(orders)
-		.where(
-			and(
-				eq(orders.paymentMethod, 'online'),
-				eq(orders.paymentStatus, 'pending'),
-				inArray(orders.status, [...ACTIVE_STATUSES]),
-				lt(orders.createdAt, cutoff),
-			),
-		)
+	const candidates = await getOrdersWithExpiredPaymentWindow(cutoff)
 
 	let swept = 0
 	for (const candidate of candidates) {
@@ -76,25 +65,10 @@ async function sweepExpiredOnlineOrders(): Promise<number> {
 async function advanceOrders(): Promise<number> {
 	const cutoff = new Date(Date.now() - env.DEMO_AUTO_STATUS_INTERVAL)
 
-	// неоплаченные online исключены здесь: их продвижение гвардится ядром, а
-	// судьбу решает свип по окну — дёргать ядро ради отказа каждый тик незачем
-	const candidates = await db
-		.select({
-			id: orders.id,
-			status: orders.status,
-			fulfillment: orders.fulfillment,
-			paymentMethod: orders.paymentMethod,
-			paymentStatus: orders.paymentStatus,
-		})
-		.from(orders)
-		.where(
-			and(
-				inArray(orders.status, [...ACTIVE_STATUSES]),
-				lte(orders.updatedAt, cutoff),
-				// De Morgan: НЕ (online И pending) — тип not(and()) в drizzle | undefined
-				or(ne(orders.paymentMethod, 'online'), ne(orders.paymentStatus, 'pending')),
-			),
-		)
+	// неоплаченные online исключены в запросе (getOrdersToAdvance): их продвижение
+	// гвардится ядром, а судьбу решает свип по окну — дёргать ядро ради отказа
+	// каждый тик незачем
+	const candidates = await getOrdersToAdvance(cutoff)
 
 	let advanced = 0
 	for (const candidate of candidates) {
