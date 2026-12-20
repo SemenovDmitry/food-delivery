@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { TextField } from '@/components/ui/text-field'
 import { saveDeliverySettings } from '@/lib/actions/settings'
-import { formatPrice, rublesToKopecks } from '@/lib/format'
+import type { DeliverySettings } from '@/lib/delivery'
+import { formatPrice, kopecksToRubles, rublesToKopecks } from '@/lib/format'
 import {
 	type DeliverySettingsFormInput,
 	type DeliverySettingsFormValues,
@@ -17,14 +18,10 @@ import {
 } from '@/lib/schemas/settings'
 
 type DeliverySettingsFormProps = {
-	initialFeeRubles: number
-	initialThresholdRubles: number
+	deliverySettings: DeliverySettings
 }
 
-export function DeliverySettingsForm({
-	initialFeeRubles,
-	initialThresholdRubles,
-}: DeliverySettingsFormProps) {
+export function DeliverySettingsForm({ deliverySettings }: DeliverySettingsFormProps) {
 	const router = useRouter()
 	const [isPending, startTransition] = useTransition()
 
@@ -36,8 +33,8 @@ export function DeliverySettingsForm({
 		resolver: zodResolver(deliverySettingsSchema),
 		mode: 'onTouched',
 		defaultValues: {
-			deliveryFeeRubles: initialFeeRubles,
-			freeDeliveryThresholdRubles: initialThresholdRubles,
+			deliveryFeeRubles: kopecksToRubles(deliverySettings.deliveryFee) || '',
+			freeDeliveryThresholdRubles: kopecksToRubles(deliverySettings.freeDeliveryThreshold) || '',
 		},
 	})
 
@@ -71,10 +68,8 @@ export function DeliverySettingsForm({
 									step='0.01'
 									min='0'
 									inputMode='decimal'
+									{...field}
 									value={field.value == null ? '' : String(field.value)}
-									onChange={field.onChange}
-									onBlur={field.onBlur}
-									ref={field.ref}
 									error={fieldState.error}
 								/>
 							)}
@@ -89,10 +84,8 @@ export function DeliverySettingsForm({
 									step='0.01'
 									min='0'
 									inputMode='decimal'
+									{...field}
 									value={field.value == null ? '' : String(field.value)}
-									onChange={field.onChange}
-									onBlur={field.onBlur}
-									ref={field.ref}
 									error={fieldState.error}
 								/>
 							)}

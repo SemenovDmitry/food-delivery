@@ -13,7 +13,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Канон сидера: 199 ₽, бесплатно от 1 000 ₽ */
+/** Канон сидера: 199 ₽, бесплатно от 1 000 ₽ (копейки — как хранит settings) */
 export const Prefilled: Story = {
-	args: { initialFeeRubles: 199, initialThresholdRubles: 1000 },
+	args: { deliverySettings: { deliveryFee: 19900, freeDeliveryThreshold: 100000 } },
 }

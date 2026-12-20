@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { DeliverySettingsForm } from '@/components/admin/delivery-settings-form'
-import { kopecksToRubles } from '@/lib/format'
 import { requireAdminOnly } from '@/lib/session'
 import { getDeliverySettings } from '@/lib/settings'
 
@@ -22,10 +21,7 @@ async function SettingsContent() {
 	return (
 		<div className='space-y-4'>
 			<h2 className='text-xl font-semibold'>Настройки доставки</h2>
-			<DeliverySettingsForm
-				initialFeeRubles={kopecksToRubles(delivery.deliveryFee)}
-				initialThresholdRubles={kopecksToRubles(delivery.freeDeliveryThreshold)}
-			/>
+			<DeliverySettingsForm deliverySettings={delivery} />
 		</div>
 	)
 }
