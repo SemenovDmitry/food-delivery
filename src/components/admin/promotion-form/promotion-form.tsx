@@ -180,10 +180,7 @@ export function PromotionForm({
 											min='1'
 											max='99'
 											inputMode='decimal'
-											value={field.value == null ? '' : String(field.value)}
-											onChange={field.onChange}
-											onBlur={field.onBlur}
-											ref={field.ref}
+											{...field}
 											error={fieldState.error}
 										/>
 									)}
@@ -199,10 +196,7 @@ export function PromotionForm({
 											step='0.01'
 											min='0.01'
 											inputMode='decimal'
-											value={field.value == null ? '' : String(field.value)}
-											onChange={field.onChange}
-											onBlur={field.onBlur}
-											ref={field.ref}
+											{...field}
 											error={fieldState.error}
 										/>
 									)}
@@ -231,10 +225,7 @@ export function PromotionForm({
 										min='0'
 										inputMode='decimal'
 										helperText={minTotalHint}
-										value={field.value == null ? '' : String(field.value)}
-										onChange={field.onChange}
-										onBlur={field.onBlur}
-										ref={field.ref}
+										{...field}
 										error={fieldState.error}
 									/>
 								)}

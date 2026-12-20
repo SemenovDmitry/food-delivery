@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { PROMO_DISCOUNT_TYPES } from '@/lib/constants'
 import { rublesToKopecks } from '@/lib/format'
+import { numberInput } from './number-input'
 
 /** '' | datetime-local → Date | null (окно действия акции) */
 const optionalDate = z
@@ -30,15 +31,18 @@ export const promotionFormSchema = z
 					.nullable(),
 			),
 		discountType: z.enum(PROMO_DISCOUNT_TYPES),
-		discountPercent: z.coerce.number().optional(),
-		discountRubles: z.coerce.number().optional(),
+		discountPercent: numberInput.optional(),
+		discountRubles: numberInput.optional(),
 		categoryId: z.coerce
 			.number()
 			.int()
 			.min(1)
 			.optional()
 			.transform((v) => (v === undefined ? null : v)),
-		minTotalRubles: z.coerce.number().min(0).default(0).transform(rublesToKopecks),
+		minTotalRubles: numberInput
+			.refine((v) => v >= 0)
+			.default(0)
+			.transform(rublesToKopecks),
 		startsAt: optionalDate,
 		endsAt: optionalDate,
 		isActive: z.boolean(),
