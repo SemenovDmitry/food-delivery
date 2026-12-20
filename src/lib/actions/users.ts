@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import { user } from '@/db/schema'
-import { requireAdminOnly } from '@/lib/session'
+import { requireAdmin } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
 
 async function withTarget(userId: string, selfId: string): Promise<{ error: string | null }> {
@@ -15,7 +15,7 @@ async function withTarget(userId: string, selfId: string): Promise<{ error: stri
 }
 
 export async function banUser(userId: string): Promise<ActionResult<{ banned: true }>> {
-	const { userId: selfId } = await requireAdminOnly()
+	const { userId: selfId } = await requireAdmin()
 	const guard = await withTarget(userId, selfId)
 	if (guard.error) return { data: null, error: guard.error }
 
@@ -30,7 +30,7 @@ export async function banUser(userId: string): Promise<ActionResult<{ banned: tr
 }
 
 export async function unbanUser(userId: string): Promise<ActionResult<{ unbanned: true }>> {
-	const { userId: selfId } = await requireAdminOnly()
+	const { userId: selfId } = await requireAdmin()
 	const guard = await withTarget(userId, selfId)
 	if (guard.error) return { data: null, error: guard.error }
 
@@ -42,7 +42,7 @@ export async function unbanUser(userId: string): Promise<ActionResult<{ unbanned
 }
 
 export async function archiveUser(userId: string): Promise<ActionResult<{ archived: true }>> {
-	const { userId: adminId } = await requireAdminOnly()
+	const { userId: adminId } = await requireAdmin()
 	const guard = await withTarget(userId, adminId)
 	if (guard.error) return { data: null, error: guard.error }
 
@@ -57,7 +57,7 @@ export async function archiveUser(userId: string): Promise<ActionResult<{ archiv
 }
 
 export async function restoreUser(userId: string): Promise<ActionResult<{ restored: true }>> {
-	const { userId: selfId } = await requireAdminOnly()
+	const { userId: selfId } = await requireAdmin()
 	const guard = await withTarget(userId, selfId)
 	if (guard.error) return { data: null, error: guard.error }
 

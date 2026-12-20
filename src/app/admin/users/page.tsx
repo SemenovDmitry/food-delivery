@@ -7,7 +7,7 @@ import { PerPageSelect } from '@/components/admin/per-page-select'
 import { UsersSearch } from '@/components/admin/users-search'
 import { UsersTable } from '@/components/admin/users-table'
 import { type PerPage, usersListParamsSchema } from '@/lib/schemas/admin-list'
-import { requireAdminOnly } from '@/lib/session'
+import { requireAdmin } from '@/lib/session'
 import { toQueryString } from '@/lib/url'
 import { getUsersList } from '@/queries/users'
 
@@ -28,7 +28,7 @@ async function UsersContent({
 }: {
 	searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-	const { userId } = await requireAdminOnly()
+	const { userId } = await requireAdmin()
 
 	const sp = await searchParams
 	const params = usersListParamsSchema.parse(sp)
