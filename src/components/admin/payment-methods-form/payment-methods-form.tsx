@@ -6,12 +6,6 @@ import { Switch } from '@/components/ui/switch'
 import { setPaymentMethodActive } from '@/lib/actions/payments'
 import type { PaymentProvider } from '@/queries/payments'
 
-/**
- * Тумблеры провайдеров оплаты (этап 9, Q14): Switch по position-порядку,
- * оптимистика через useOptimistic (паттерн order-status-cell), toast-откат.
- * Выключение ПОСЛЕДНЕГО активного — не блок, но предупреждение (Q20: чекаут
- * мягко остаётся без «Онлайн-оплаты»).
- */
 export function PaymentMethodsForm({ providers }: { providers: PaymentProvider[] }) {
 	const [isPending, startTransition] = useTransition()
 	const [optimisticProviders, applyToggle] = useOptimistic(
