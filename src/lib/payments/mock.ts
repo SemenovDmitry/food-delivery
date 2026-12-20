@@ -3,14 +3,6 @@ import { env } from '@/lib/env'
 import { verifyHmac, WEBHOOK_SIGNATURE_HEADER } from './hmac'
 import type { InitiateInput, InitiateResult, PaymentProvider, WebhookEvent } from './types'
 
-/**
- * MockProvider (GLOSSARY «Мок-провайдер»): настоящий контракт с заглушкой.
- * initiate не обращается наружу — externalId локальный, redirectUrl ведёт на
- * нашу страницу «сайта провайдера» ((provider)/orders/[id]/pay), где подпись
- * ставит сервер (confirm-эндпоинт, Q1-Б). verifyWebhook — честная проверка
- * HMAC: этим же кодом когда-нибудь примет звонок реального провайдера.
- * Секрет — из env-схемы (этап 11): строка гарантирована и lenient-фолбэком.
- */
 export class MockProvider implements PaymentProvider {
 	async initiate(input: InitiateInput): Promise<InitiateResult> {
 		return {
@@ -19,11 +11,6 @@ export class MockProvider implements PaymentProvider {
 		}
 	}
 
-	/**
-	 * Refund (этап 14): синхронный мгновенный возврат — мок-«банк» подтверждает
-	 * сразу; настоящий провайдер делал бы это асинхронно и подтверждал webhook'ом
-	 * refunded (ядро готово). Внешний вызов — вне транзакций вызывающего.
-	 */
 	async refund(_input: { externalId: string; amount: number }): Promise<{ refundId: string }> {
 		return { refundId: `mock_refund_${randomUUID()}` }
 	}

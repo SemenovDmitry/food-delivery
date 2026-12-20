@@ -6,7 +6,6 @@ import { categories, products, setItems } from '@/db/schema'
 import { isUuid } from '@/lib/id'
 import { imageUrlFor } from '@/lib/s3'
 
-// TODO: WAT: проекция setItems×products (productId/qty/name/price/emoji) написана дважды — listAll и find; вынести в общий select
 export type MenuSetComponent = {
 	productId: string
 	name: string
@@ -17,12 +16,7 @@ export type MenuSetComponent = {
 
 export type MenuProduct = Product & {
 	setComponents: MenuSetComponent[]
-	/** сумма цен компонентов — зачёркнутая старая цена сета (GLOSSARY «Сет») */
 	setOldPrice: number | null
-	/**
-	 * Полный URL фото (imageUrl хранит КЛЮЧ, Q7): строится на сервере из env
-	 * текущего окружения — клиент env не видит, кеш — на deployment-скоуп.
-	 */
 	imageSrc: string | null
 }
 
@@ -33,8 +27,6 @@ export type MenuCategory = {
 	products: MenuProduct[]
 }
 
-// Кешируемые чтения — standalone-функции с 'use cache' (кеш живёт на функции,
-// в репозиторий попадают ссылками; словарь нейминга — GLOSSARY «Именование запросов»)
 async function listAll(): Promise<MenuCategory[]> {
 	'use cache'
 	cacheLife('hours')
@@ -96,13 +88,11 @@ async function listAll(): Promise<MenuCategory[]> {
 	}))
 }
 
-/** Один товар с составом (для страницы/модалки товара); кешируется с тегом `menu` */
 async function find(id: string): Promise<MenuProduct | null> {
 	'use cache'
 	cacheLife('hours')
 	cacheTag('menu')
 
-	// невалидный uuid (обрезанная ссылка) роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(id)) return null
 
 	const [product] = await db.select().from(products).where(eq(products.id, id))
