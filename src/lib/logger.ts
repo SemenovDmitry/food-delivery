@@ -1,9 +1,8 @@
 import { Writable } from 'node:stream'
 import pino from 'pino'
 import pretty from 'pino-pretty'
-import { db } from '@/db'
-import { errorEvents } from '@/db/schema'
 import { env, IS_BUILD } from '@/lib/env'
+import { insertErrorEvent } from '@/queries/error-events'
 
 /**
  * Структурные логи (этап 11, Q6/Q8, GLOSSARY «Sink»): pino в stdout.
@@ -55,17 +54,13 @@ class ErrorEventsSink extends Writable {
 		}
 		if (record.level < 40) return
 		const { level, msg, err, requestId, component, ...rest } = record
-		// fire-and-forget: сбой вставки молчит — error_events никогда не логирует
-		// сам себя, stdout-запись не зависит от БД
-		void db
-			.insert(errorEvents)
-			.values({
-				level: level >= 50 ? 'error' : 'warn',
-				message: msg ?? '(без сообщения)',
-				stack: err?.stack?.slice(0, STACK_CAP) ?? null,
-				context: { requestId, component, ...rest },
-			})
-			.catch(() => {})
+		// fire-and-forget: сбой вставки молчит внутри примитива
+		void insertErrorEvent({
+			level: level >= 50 ? 'error' : 'warn',
+			message: msg ?? '(без сообщения)',
+			stack: err?.stack?.slice(0, STACK_CAP) ?? null,
+			context: { requestId, component, ...rest },
+		})
 	}
 }
 

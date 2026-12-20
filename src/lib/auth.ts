@@ -3,11 +3,11 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { emailOTP, phoneNumber } from 'better-auth/plugins'
 import { db } from '@/db'
 import * as schema from '@/db/schema'
-import { notifications } from '@/db/schema'
 import { sendEmail } from '@/lib/email'
 import { env } from '@/lib/env'
 import { logger } from '@/lib/logger'
 import { tempEmailFor } from '@/lib/temp-email'
+import { insertNotification } from '@/queries/notifications'
 
 /**
  * Демо-SMS: код всегда `DEMO_SMS_OTP_CODE` (по умолчанию 1111, §5.15).
@@ -36,7 +36,7 @@ export const auth = betterAuth({
 			sendOTP: async ({ phoneNumber }) => {
 				log.info(`[SMS-заглушка] код ${DEMO_SMS_CODE} → ${phoneNumber}`)
 				// строка в аутбокс (direct send, мимо флушера — интерактивный OTP, §5.16)
-				await db.insert(notifications).values({
+				await insertNotification(db, {
 					channel: 'sms',
 					event: 'otp.auth',
 					payload: { phoneNumber, code: DEMO_SMS_CODE },

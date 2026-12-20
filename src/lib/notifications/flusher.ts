@@ -1,8 +1,11 @@
-import { asc, eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { notifications } from '@/db/schema'
 import { logger } from '@/lib/logger'
 import { getChannelProvider, type NotificationPayload } from '@/lib/notifications/providers'
+import {
+	getPendingNotifications,
+	markNotificationFailed,
+	markNotificationSent,
+} from '@/queries/notifications'
 
 const log = logger.child({ component: 'flusher' })
 
@@ -20,12 +23,7 @@ const FLUSH_INTERVAL_MS = 30_000
 const BATCH_SIZE = 20
 
 export async function flushOnce(): Promise<{ sent: number; failed: number }> {
-	const pending = await db
-		.select()
-		.from(notifications)
-		.where(eq(notifications.status, 'pending'))
-		.orderBy(asc(notifications.createdAt))
-		.limit(BATCH_SIZE)
+	const pending = await getPendingNotifications(BATCH_SIZE)
 
 	let sent = 0
 	let failed = 0
@@ -35,10 +33,7 @@ export async function flushOnce(): Promise<{ sent: number; failed: number }> {
 			const provider = getChannelProvider(row.channel)
 			// jsonb приходит unknown — шов валидации полей внутри провайдера (readString)
 			await provider.send(row.payload as NotificationPayload)
-			await db
-				.update(notifications)
-				.set({ status: 'sent', updatedAt: new Date() })
-				.where(eq(notifications.id, row.id))
+			await markNotificationSent(db, row.id)
 			sent += 1
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error)
@@ -46,10 +41,7 @@ export async function flushOnce(): Promise<{ sent: number; failed: number }> {
 				{ err: error, notificationId: row.id, channel: row.channel, event: row.event },
 				`аутбокс: ${row.channel}/${row.event} → failed: ${message}`,
 			)
-			await db
-				.update(notifications)
-				.set({ status: 'failed', error: message, updatedAt: new Date() })
-				.where(eq(notifications.id, row.id))
+			await markNotificationFailed(db, row.id, message)
 			failed += 1
 		}
 	}
