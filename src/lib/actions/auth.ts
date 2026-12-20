@@ -1,15 +1,23 @@
 'use server'
 
-import { eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { db } from '@/db'
-import { carts, user } from '@/db/schema'
 import { invalidateShop, parseOrError } from '@/lib/actions/kit'
 import { auth } from '@/lib/auth'
-import { bumpCartItem, CART_COOKIE, getCartLines } from '@/lib/cart'
+import { CART_COOKIE } from '@/lib/cart'
 import { authPhoneSchema, linkEmailSchema } from '@/lib/schemas/auth'
 import { getSession } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+import {
+	adoptCart,
+	bumpCartItem,
+	deleteCart,
+	findCartById,
+	findCartByUserId,
+	getCartLines,
+	setCartPromo,
+} from '@/queries/carts'
+import { findUserByPhone, findUserIdByEmail, setUserEmail } from '@/queries/users'
 
 /**
  * SMS-OTP через better-auth (server-to-server). Проверки существования номера —
@@ -30,10 +38,7 @@ export async function sendLoginOtp(phoneRaw: string): Promise<ActionResult<null>
 	const parsed = parseOrError(authPhoneSchema, phoneRaw, 'Введите корректный телефон')
 	if (parsed.data === null) return parsed
 
-	const [found] = await db
-		.select({ id: user.id, bannedAt: user.bannedAt, deletedAt: user.deletedAt })
-		.from(user)
-		.where(eq(user.phoneNumber, parsed.data))
+	const found = await findUserByPhone(parsed.data)
 	if (!found) return { data: null, error: 'Номер не зарегистрирован — зарегистрируйтесь' }
 	// бан/архив (этап 5, Q14/Q24): SMS не уходит, до better-auth не доходит
 	if (found.deletedAt) return { data: null, error: 'Аккаунт удалён' }
@@ -47,10 +52,7 @@ export async function sendRegisterOtp(phoneRaw: string): Promise<ActionResult<nu
 	const parsed = parseOrError(authPhoneSchema, phoneRaw, 'Введите корректный телефон')
 	if (parsed.data === null) return parsed
 
-	const [found] = await db
-		.select({ id: user.id })
-		.from(user)
-		.where(eq(user.phoneNumber, parsed.data))
+	const found = await findUserByPhone(parsed.data)
 	if (found) return { data: null, error: 'Этот номер уже зарегистрирован — войдите' }
 
 	return sendPhoneOtp(parsed.data)
@@ -72,12 +74,12 @@ export async function linkEmail(emailRaw: string): Promise<ActionResult<{ email:
 	if (session.user.emailVerified) return { data: null, error: 'Email уже привязан' }
 
 	// повторная привязка своего же email допустима (возобновление потока — новый код)
-	const [taken] = await db.select({ id: user.id }).from(user).where(eq(user.email, email))
-	if (taken && taken.id !== session.user.id) {
+	const taken = await findUserIdByEmail(email)
+	if (taken && taken !== session.user.id) {
 		return { data: null, error: 'Этот email уже используется' }
 	}
 
-	await db.update(user).set({ email, updatedAt: new Date() }).where(eq(user.id, session.user.id))
+	await setUserEmail(db, session.user.id, email)
 
 	try {
 		await auth.api.sendVerificationOTP({ body: { email, type: 'email-verification' } })
@@ -100,14 +102,14 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 	const guestCartId = cookieStore.get(CART_COOKIE)?.value
 	if (!guestCartId) return { data: null, error: null }
 
-	const [guestCart] = await db.select().from(carts).where(eq(carts.id, guestCartId))
+	const guestCart = await findCartById(guestCartId)
 	if (!guestCart) {
 		// протухшая cookie — снимаем, корзины нет
 		cookieStore.delete(CART_COOKIE)
 		return { data: null, error: null }
 	}
 
-	const [userCart] = await db.select().from(carts).where(eq(carts.userId, session.user.id))
+	const userCart = await findCartByUserId(session.user.id)
 
 	if (userCart && userCart.id === guestCart.id) {
 		// корзина уже одна (повторный вход) — cookie лишняя
@@ -117,10 +119,7 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 
 	if (!userCart) {
 		// у юзера корзины нет — усыновление гостевой
-		await db
-			.update(carts)
-			.set({ userId: session.user.id, updatedAt: new Date() })
-			.where(eq(carts.id, guestCart.id))
+		await adoptCart(db, guestCart.id, session.user.id)
 		cookieStore.delete(CART_COOKIE)
 		invalidateShop()
 		return { data: null, error: null }
@@ -135,11 +134,10 @@ export async function mergeGuestCartOnAuth(): Promise<ActionResult<null>> {
 			await bumpCartItem(tx, userCart.id, line.product.id, line.qty)
 		}
 
-		const promoId = userCart.promoId ?? guestCart.promoId
-		await tx.update(carts).set({ promoId, updatedAt: new Date() }).where(eq(carts.id, userCart.id))
+		await setCartPromo(tx, userCart.id, userCart.promoId ?? guestCart.promoId)
 
 		// гостевая корзина целиком — позиции уйдут по onDelete: cascade
-		await tx.delete(carts).where(eq(carts.id, guestCart.id))
+		await deleteCart(tx, guestCart.id)
 	})
 
 	cookieStore.delete(CART_COOKIE)

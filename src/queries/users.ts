@@ -1,5 +1,5 @@
 import { and, asc, count, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm'
-import { db } from '@/db'
+import { type DbExecutor, db } from '@/db'
 import { orders, user } from '@/db/schema'
 import { phoneSearchDigits } from '@/lib/phone'
 
@@ -38,6 +38,27 @@ export async function getLiveUser(userId: string): Promise<LiveUser | null> {
 export async function getUserEmail(userId: string): Promise<string | null> {
 	const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId))
 	return row?.email ?? null
+}
+
+/** Живой статус аккаунта по телефону: гарды входа/регистрации ДО better-auth (§5.15) */
+export async function findUserByPhone(
+	phoneNumber: string,
+): Promise<{ id: string; bannedAt: Date | null; deletedAt: Date | null } | null> {
+	const [row] = await db
+		.select({ id: user.id, bannedAt: user.bannedAt, deletedAt: user.deletedAt })
+		.from(user)
+		.where(eq(user.phoneNumber, phoneNumber))
+	return row ?? null
+}
+
+export async function findUserIdByEmail(email: string): Promise<string | null> {
+	const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email))
+	return row?.id ?? null
+}
+
+/** Привязка настоящего email до запроса кода (этап 3, Q1/Q5) */
+export async function setUserEmail(tx: DbExecutor, userId: string, email: string): Promise<void> {
+	await tx.update(user).set({ email, updatedAt: new Date() }).where(eq(user.id, userId))
 }
 
 /**

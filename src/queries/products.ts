@@ -1,7 +1,16 @@
-import { asc, count, eq } from 'drizzle-orm'
+import { and, asc, count, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { categories, products, setItems } from '@/db/schema'
 import type { ProductType } from '@/lib/constants'
+
+/** Товар доступен для добавления в корзину: только isActive (скрытый не добавляется, Q16) */
+export async function findActiveProductId(productId: string): Promise<string | null> {
+	const [found] = await db
+		.select({ id: products.id })
+		.from(products)
+		.where(and(eq(products.id, productId), eq(products.isActive, true)))
+	return found?.id ?? null
+}
 
 export type AdminProduct = {
 	id: string

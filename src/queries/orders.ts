@@ -1,11 +1,37 @@
 import type { SQL } from 'drizzle-orm'
 import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
 
-import { db } from '@/db'
-import type { Order, OrderItem, OrderStatusEvent, Promotion } from '@/db/schema'
+import { type DbExecutor, db } from '@/db'
+import type { Order, OrderItem, OrderStatus, OrderStatusEvent, Promotion } from '@/db/schema'
 import { orderItems, orderStatusEvents, orders, promotions } from '@/db/schema'
 import { ACTIVE_STATUSES, isOrderStatus, TERMINAL_STATUSES } from '@/lib/order-timeline'
 import type { OrdersStatusFilter } from '@/lib/schemas/admin-list'
+
+// ─── Записи (tx caller'а: ядро заказа и actions держат транзакцию сами) ──────
+
+export async function insertOrder(
+	tx: DbExecutor,
+	values: typeof orders.$inferInsert,
+): Promise<{ id: string }> {
+	const [order] = await tx.insert(orders).values(values).returning({ id: orders.id })
+	return order
+}
+
+export async function insertOrderItems(
+	tx: DbExecutor,
+	values: (typeof orderItems.$inferInsert)[],
+): Promise<void> {
+	await tx.insert(orderItems).values(values)
+}
+
+/** История смен статусов (этап 4): писатели — createOrder/отмена/ядро/автоджоба */
+export async function insertOrderStatusEvent(
+	tx: DbExecutor,
+	orderId: string,
+	status: OrderStatus,
+): Promise<void> {
+	await tx.insert(orderStatusEvents).values({ orderId, status })
+}
 
 export type OrderDetails = {
 	order: Order

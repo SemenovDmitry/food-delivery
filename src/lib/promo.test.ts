@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Promotion } from '@/db/schema'
-import type { CartLine } from '@/lib/cart'
+import type { CartLine } from '@/lib/cart-types'
 import {
 	type CalcLine,
 	type CalcPromo,

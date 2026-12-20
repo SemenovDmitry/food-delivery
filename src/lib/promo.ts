@@ -1,5 +1,5 @@
 import type { Promotion } from '@/db/schema'
-import type { CartLine } from '@/lib/cart'
+import type { CartLine } from '@/lib/cart-types'
 import { formatPrice } from '@/lib/format'
 
 /**

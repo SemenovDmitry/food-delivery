@@ -1,16 +1,24 @@
 'use server'
 
-import { and, eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { cartItems, carts, products, promotions } from '@/db/schema'
 import { invalidateShop, parseOrError } from '@/lib/actions/kit'
-import { bumpCartItem, findCartItem, getCartLines, getOrCreateCart } from '@/lib/cart'
+import { getOrCreateCart } from '@/lib/cart'
 import { MAX_QTY } from '@/lib/constants'
 import { isUuid } from '@/lib/id'
 import { calcDiscount, isPromoInWindow, toCalcLines } from '@/lib/promo'
 import { type AddToCartInput, addToCartInputSchema, CART_INPUT_ERRORS } from '@/lib/schemas/cart'
 import { enforceNotBlocked } from '@/lib/session'
 import type { ActionResult } from '@/lib/types'
+import {
+	bumpCartItem,
+	findCartItem,
+	getCartLines,
+	removeCartItem,
+	setCartItemQty,
+	setCartPromo,
+} from '@/queries/carts'
+import { findActiveProductId } from '@/queries/products'
+import { findPromotionByCode } from '@/queries/promotions'
 
 export async function addToCart(
 	input: AddToCartInput,
@@ -22,13 +30,11 @@ export async function addToCart(
 
 	const { productId, qty } = parsed.data
 
-	const [product] = await db
-		.select({ id: products.id })
-		.from(products)
-		.where(and(eq(products.id, productId), eq(products.isActive, true)))
 	// isActive: деактивированный (скрытый из каталога, Q16) не добавляется заново;
 	// уже лежащий в корзине — остаётся и заказывается (деактивация корзину не трогает)
-	if (!product) return { data: null, error: CART_INPUT_ERRORS.productNotFound }
+	if (!(await findActiveProductId(productId))) {
+		return { data: null, error: CART_INPUT_ERRORS.productNotFound }
+	}
 
 	const cart = await getOrCreateCart()
 	await db.transaction((tx) => bumpCartItem(tx, cart.id, productId, qty))
@@ -52,9 +58,9 @@ export async function setQty(
 	if (!existing) return { data: null, error: 'Товара нет в корзине' }
 
 	if (qty === 0) {
-		await db.delete(cartItems).where(eq(cartItems.id, existing.id))
+		await removeCartItem(db, existing.id)
 	} else {
-		await db.update(cartItems).set({ qty }).where(eq(cartItems.id, existing.id))
+		await setCartItemQty(db, existing.id, qty)
 	}
 
 	invalidateShop()
@@ -71,7 +77,7 @@ export async function removeFromCart(
 	const existing = await findCartItem(cart.id, productId)
 	if (!existing) return { data: null, error: 'Товара нет в корзине' }
 
-	await db.delete(cartItems).where(eq(cartItems.id, existing.id))
+	await removeCartItem(db, existing.id)
 	invalidateShop()
 	return { data: { productId }, error: null }
 }
@@ -89,7 +95,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 	const normalized = code?.trim().toUpperCase() ?? ''
 	if (!normalized) return { data: null, error: 'Введите промокод' }
 
-	const [promo] = await db.select().from(promotions).where(eq(promotions.code, normalized))
+	const promo = await findPromotionByCode(normalized)
 	if (!promo?.isActive) {
 		return { data: null, error: 'Промокод не найден' }
 	}
@@ -105,10 +111,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 		return { data: null, error: discount.reason }
 	}
 
-	await db
-		.update(carts)
-		.set({ promoId: promo.id, updatedAt: new Date() })
-		.where(eq(carts.id, cart.id))
+	await setCartPromo(db, cart.id, promo.id)
 
 	invalidateShop()
 	return { data: { name: promo.name }, error: null }
@@ -117,7 +120,7 @@ export async function applyPromoCode(code: string): Promise<ActionResult<{ name:
 /** removePromoCode: ✕ у активной акции на /cart (гриллинг этапа 1, Q7) */
 export async function removePromoCode(): Promise<ActionResult<{ removed: true }>> {
 	const cart = await getOrCreateCart()
-	await db.update(carts).set({ promoId: null, updatedAt: new Date() }).where(eq(carts.id, cart.id))
+	await setCartPromo(db, cart.id, null)
 	invalidateShop()
 	return { data: { removed: true }, error: null }
 }

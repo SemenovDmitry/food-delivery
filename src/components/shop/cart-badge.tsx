@@ -1,5 +1,6 @@
-import { findCurrentCart, getCartLines } from '@/lib/cart'
+import { findCurrentCart } from '@/lib/cart'
 import { plural } from '@/lib/format'
+import { getCartLines } from '@/queries/carts'
 
 export async function CartBadge() {
 	const cart = await findCurrentCart()

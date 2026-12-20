@@ -1,12 +1,10 @@
 'use server'
 
-import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/db'
 import type { OrderStatus } from '@/db/schema'
-import { cartItems, carts, orderItems, orderStatusEvents, orders, payments } from '@/db/schema'
 import { invalidateOrders, invalidateShop, parseOrError } from '@/lib/actions/kit'
-import { bumpCartItem, getCartLines, getOrCreateCart, resolveCartPromo } from '@/lib/cart'
+import { getOrCreateCart, resolveCartPromo } from '@/lib/cart'
 import { deliveryFeeFor } from '@/lib/delivery'
 import { isUuid } from '@/lib/id'
 import { logger } from '@/lib/logger'
@@ -21,7 +19,14 @@ import { checkoutFormSchema } from '@/lib/schemas/checkout'
 import { enforceNotBlocked, getSession, requireAdmin } from '@/lib/session'
 import { getDeliverySettings } from '@/lib/settings'
 import type { ActionResult } from '@/lib/types'
-import { hasActivePaymentProvider } from '@/queries/payments'
+import { bumpCartItem, clearCart, getCartLines } from '@/queries/carts'
+import {
+	getOrderById,
+	insertOrder,
+	insertOrderItems,
+	insertOrderStatusEvent,
+} from '@/queries/orders'
+import { hasActivePaymentProvider, insertPayment } from '@/queries/payments'
 
 export type CreateOrderPayload = CheckoutFormValues
 
@@ -75,25 +80,23 @@ export async function createOrder(
 	let payUrl: string | undefined
 
 	const orderId = await db.transaction(async (tx) => {
-		const [order] = await tx
-			.insert(orders)
-			.values({
-				userId: session?.user.id ?? null,
-				customerName,
-				phone,
-				fulfillment,
-				address: fulfillment === 'delivery' ? address : null,
-				comment: comment || null,
-				promoId,
-				discountAmount,
-				deliveryFee,
-				status: 'created',
-				paymentStatus: 'pending',
-				paymentMethod,
-			})
-			.returning({ id: orders.id })
+		const order = await insertOrder(tx, {
+			userId: session?.user.id ?? null,
+			customerName,
+			phone,
+			fulfillment,
+			address: fulfillment === 'delivery' ? address : null,
+			comment: comment || null,
+			promoId,
+			discountAmount,
+			deliveryFee,
+			status: 'created',
+			paymentStatus: 'pending',
+			paymentMethod,
+		})
 
-		await tx.insert(orderItems).values(
+		await insertOrderItems(
+			tx,
 			lines.map((line) => ({
 				orderId: order.id,
 				productId: line.product.id,
@@ -105,17 +108,16 @@ export async function createOrder(
 
 		// история статусов (этап 4, Q15a): первая строка — момент создания;
 		// писатели последующих смен — cancelOrder / этап 5 / этап 10
-		await tx.insert(orderStatusEvents).values({ orderId: order.id, status: 'created' })
+		await insertOrderStatusEvent(tx, order.id, 'created')
 
 		// онлайн-оплата: строка payment рождается вместе с заказом (Q2 — одна
 		// на заказ); externalId допишет initiate после коммита
 		if (paymentMethod === 'online') {
-			await tx.insert(payments).values({ orderId: order.id, amount: paymentAmount })
+			await insertPayment(tx, { orderId: order.id, amount: paymentAmount })
 		}
 
 		// корзина очищена после оформления
-		await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id))
-		await tx.update(carts).set({ promoId: null }).where(eq(carts.id, cart.id))
+		await clearCart(tx, cart.id)
 
 		return order.id
 	})
@@ -155,19 +157,14 @@ export async function repeatOrder(orderId: string): Promise<ActionResult<{ added
 	// кривой uuid роняет запрос в Postgres — отсекаем до БД (§5.24)
 	if (!isUuid(orderId)) return { data: null, error: 'Заказ не найден' }
 
-	const [order] = await db.select({ id: orders.id }).from(orders).where(eq(orders.id, orderId))
-	if (!order) return { data: null, error: 'Заказ не найден' }
-
-	const items = await db
-		.select({ productId: orderItems.productId, qty: orderItems.qty })
-		.from(orderItems)
-		.where(eq(orderItems.orderId, orderId))
+	const details = await getOrderById(orderId)
+	if (!details) return { data: null, error: 'Заказ не найден' }
 
 	const cart = await getOrCreateCart()
 
 	let added = 0
 	await db.transaction(async (tx) => {
-		for (const item of items) {
+		for (const item of details.items) {
 			if (!item.productId) continue // товар удалён из каталога — повторить позицию нельзя
 			await bumpCartItem(tx, cart.id, item.productId, item.qty)
 			added += 1

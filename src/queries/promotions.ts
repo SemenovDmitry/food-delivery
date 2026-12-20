@@ -29,6 +29,12 @@ export async function getPromotionById(id: string): Promise<Promotion | null> {
 	return found ?? null
 }
 
+/** Поиск по коду с поля ввода (в т.ч. скрытые промокоды — единственный их путь) */
+export async function findPromotionByCode(code: string): Promise<Promotion | null> {
+	const [found] = await db.select().from(promotions).where(eq(promotions.code, code))
+	return found ?? null
+}
+
 export type AdminPromotion = Promotion & { categoryName: string | null }
 
 export async function getAllPromotions({

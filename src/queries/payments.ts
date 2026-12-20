@@ -1,7 +1,15 @@
 import { and, asc, eq } from 'drizzle-orm'
-import { db } from '@/db'
+import { type DbExecutor, db } from '@/db'
 import type { Order, Payment, PaymentMethod } from '@/db/schema'
 import { orders, paymentMethods, payments } from '@/db/schema'
+
+/** Строка payment рождается вместе с онлайн-заказом (Q2 — одна на заказ) */
+export async function insertPayment(
+	tx: DbExecutor,
+	values: typeof payments.$inferInsert,
+): Promise<void> {
+	await tx.insert(payments).values(values)
+}
 
 export type PayContext = {
 	order: Order
